@@ -11,8 +11,9 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import NovelDescription from "@/components/NovelDescription";
 import ReactionSection from "@/components/reactions/ReactionSection";
 import CommentSection from "@/components/comments/CommentSection";
+import { EarlyAccessLock, SeashellAmount } from "@/components/content/EarlyAccessIndicators";
 
-type Chapter = { id: number; novelId: number; chapterNumber: string; title: string; updatedAt: string };
+type Chapter = { id: number; novelId: number; chapterNumber: string; title: string; updatedAt: string; accessState: string; price: number | null };
 type NovelPageData = {
   novel: { id: number; title: string; authorUsername: string; sourceLanguage: string; description: string | null; coverImage: string | null; status: string };
   chapters: Chapter[];
@@ -93,12 +94,15 @@ export default function NovelPage() {
                 <button className="novel-secondary-link" type="button" onClick={toggleLibrary} disabled={libraryBusy}>
                   {status === "authenticated" && saved ? "Remove from Library" : "Save to Library"}
                 </button>
+                <Link className="novel-secondary-link" href={`/support-author?sourceType=NOVEL&novelId=${encodeURIComponent(String(data.novel.id))}`}>
+                  Support Author
+                </Link>
                 {libraryMessage && <p className="novel-page__feedback" role="status">{libraryMessage} {status !== "authenticated" && <><Link href="/login">Log in</Link> or <Link href="/register">register</Link>.</>}</p>}
                 <NovelDescription description={data.novel.description} />
                 {data.chapters.length > 0 && (
                   <div className="novel-actions">
-                    <Link className="read-novel-link" href={`/novels/${novelId}/chapters/${data.chapters[0].id}`}>Read First Chapter</Link>
-                    <Link className="novel-secondary-link" href={`/novels/${novelId}/chapters/${data.chapters[data.chapters.length - 1].id}`}>Read Last Chapter</Link>
+                    <Link className="read-novel-link" href={`/novels/${novelId}/chapters/${data.chapters[0].id}`}>Read Latest Chapter</Link>
+                    <Link className="novel-secondary-link" href={`/novels/${novelId}/chapters/${data.chapters[data.chapters.length - 1].id}`}>Read First Chapter</Link>
                   </div>
                 )}
               </div>
@@ -107,7 +111,7 @@ export default function NovelPage() {
               <div className="novel-chapters__heading"><p className="home-eyebrow">The journey continues</p><h2 id="novel-chapters-heading">Table of Contents</h2></div>
               {data.chapters.length === 0 ? <p className="novel-page__empty">No chapters are currently available.</p> : (
                 <div className="novel-chapters__list">
-                  {data.chapters.map((chapter) => <Link className="novel-chapter-row" key={chapter.id} href={`/novels/${novelId}/chapters/${chapter.id}`}><span>C{chapter.chapterNumber} : {readableTitle(chapter.title)}</span><time dateTime={chapter.updatedAt}>{relativeTime(chapter.updatedAt)}</time></Link>)}
+                  {data.chapters.map((chapter) => <Link className="novel-chapter-row" key={chapter.id} href={`/novels/${novelId}/chapters/${chapter.id}`}><span className="novel-chapter-row__main">{chapter.accessState === "EARLY_ACCESS_PAYWALL" && <EarlyAccessLock />}<span className="novel-chapter-row__title">C{chapter.chapterNumber}: {readableTitle(chapter.title)}</span>{chapter.accessState === "EARLY_ACCESS_PAYWALL" && chapter.price !== null && <SeashellAmount amount={chapter.price} />}</span><time dateTime={chapter.updatedAt}>{relativeTime(chapter.updatedAt)}</time></Link>)}
                 </div>
               )}
             </section>

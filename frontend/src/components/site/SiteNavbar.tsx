@@ -57,7 +57,8 @@ export default function SiteNavbar() {
             {status === "authenticated" && (
               <>
                 <Link className="site-auth-link" href="/library">Library</Link>
-                {user?.role === "ROLE_ADMIN" && <><Link className="site-auth-link" href="/admin/invitations">Admin</Link><Link className="site-auth-link" href="/admin/contact">Inbox</Link><Link className="site-auth-link" href="/admin/comment-reports">Reports</Link></>}
+                {user?.role === "ROLE_AUTHOR" && <Link className="site-auth-link" href="/author">Author Portal</Link>}
+                {user?.role === "ROLE_ADMIN" && <><Link className="site-auth-link" href="/admin/invitations">Admin</Link><Link className="site-auth-link" href="/admin/contact">Inbox</Link><Link className="site-auth-link" href="/admin/comment-reports">Reports</Link><Link className="site-auth-link" href="/admin/wallet">Wallets</Link></>}
                 {user && <Link className="site-username" href={user.role === "ROLE_AUTHOR" ? `/authors/${encodeURIComponent(user.username)}` : `/profiles/${encodeURIComponent(user.username)}`}>{user.username}</Link>}
                 <button className="site-auth-link" type="button" onClick={logout}>Logout</button>
               </>

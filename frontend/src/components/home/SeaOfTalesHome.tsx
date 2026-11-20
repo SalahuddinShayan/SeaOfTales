@@ -6,6 +6,7 @@ import NovelCover, { readableTitle } from "@/components/home/NovelCover";
 import type { ChapterSummary, NovelSummary, PublicHomeData } from "@/components/home/home-types";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteNavbar from "@/components/site/SiteNavbar";
+import { EarlyAccessLock, SeashellAmount } from "@/components/content/EarlyAccessIndicators";
 
 function displayValue(value: string) {
   return value.toLowerCase().replaceAll("_", " ").replace(/\b\w/g, (letter) => letter.toUpperCase());
@@ -32,7 +33,9 @@ function ChapterLink({ chapter }: Readonly<{ chapter: ChapterSummary }>) {
       title={`Chapter ${chapter.chapterNumber}: ${chapter.title}`}
     >
       <span className="update-chapter__name">
+        {chapter.accessState === "EARLY_ACCESS_PAYWALL" && <EarlyAccessLock />}
         C{chapter.chapterNumber}: {readableTitle(chapter.title)}
+        {chapter.accessState === "EARLY_ACCESS_PAYWALL" && chapter.price !== null && <SeashellAmount amount={chapter.price} />}
       </span>
       <time dateTime={chapter.updatedAt}>{relativeTime(chapter.updatedAt)}</time>
     </Link>

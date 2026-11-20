@@ -7,6 +7,7 @@ import com.seaoftales.content.dto.PublicActivityChapterRow;
 import com.seaoftales.content.entity.Novel;
 import com.seaoftales.content.repository.ChapterRepository;
 import com.seaoftales.content.repository.NovelRepository;
+import com.seaoftales.content.service.ChapterPricing;
 import com.seaoftales.identity.dto.ProfileActivityComment;
 import com.seaoftales.identity.dto.ProfileActivityPage;
 import com.seaoftales.identity.dto.ProfileActivityReaction;
@@ -24,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.Collection;
 import java.util.List;
+import java.util.ArrayList;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -52,11 +54,29 @@ public class PublicProfileActivityService {
     @Transactional(readOnly = true)
     public ProfileActivityPage<ProfileActivityComment> comments(String username, int page, int size) {
         User profileOwner = profiles.requirePublicProfileOwner(username);
-        Page<Comment> result = comments.findPublicActivityByAuthorUserId(profileOwner.getId(), pageRequest(page, size));
-        Map<Long, Comment> parents = findParents(result.getContent());
+        Page<Comment> candidates = comments.findPublicActivityByAuthorUserId(profileOwner.getId(), pageRequest(0, size));
+        List<Comment> visible = new ArrayList<>();
+        long visibleCount = 0;
+        for (int candidatePage = 0; ; candidatePage++) {
+            Page<Comment> batch = candidatePage == 0 ? candidates
+                    : comments.findPublicActivityByAuthorUserId(profileOwner.getId(), pageRequest(candidatePage, size));
+            Set<Long> validChapterIds = validPublicChapterIds(batch.getContent().stream()
+                    .filter(comment -> comment.getTargetType() == CommentTargetType.CHAPTER)
+                    .map(Comment::getTargetId).collect(Collectors.toSet()));
+            for (Comment comment : batch.getContent()) {
+                boolean valid = comment.getTargetType() == CommentTargetType.NOVEL
+                        || validChapterIds.contains(comment.getTargetId());
+                if (valid) {
+                    if (visibleCount >= (long) page * size && visible.size() < size) visible.add(comment);
+                    visibleCount++;
+                }
+            }
+            if (!batch.hasNext()) break;
+        }
+        Map<Long, Comment> parents = findParents(visible);
         Map<Long, User> parentAuthors = findParentAuthors(parents.values());
-        ActivityTargets targets = findTargets(result.getContent(), List.of());
-        List<ProfileActivityComment> content = result.getContent().stream().map(comment -> {
+        ActivityTargets targets = findTargets(visible, List.of());
+        List<ProfileActivityComment> content = visible.stream().map(comment -> {
             Comment parent = comment.getParentCommentId() == null ? null : parents.get(comment.getParentCommentId());
             User parentAuthor = parent == null ? null : parentAuthors.get(parent.getAuthorUserId());
             return new ProfileActivityComment(comment.getId(), comment.getBody(), comment.getCreatedAt(),
@@ -65,21 +85,39 @@ public class PublicProfileActivityService {
                     targets.chapterTitle(comment), comment.getParentCommentId(),
                     parentAuthor == null ? null : parentAuthor.getUsername());
         }).toList();
-        return new ProfileActivityPage<>(content, result.getNumber(), result.getSize(),
-                result.getTotalElements(), result.getTotalPages());
+        return new ProfileActivityPage<>(content, page, size, visibleCount,
+                (int) ((visibleCount + size - 1) / size));
     }
 
     @Transactional(readOnly = true)
     public ProfileActivityPage<ProfileActivityReaction> reactions(String username, int page, int size) {
         User profileOwner = profiles.requirePublicProfileOwner(username);
-        Page<Reaction> result = reactions.findPublicActivityByUserId(profileOwner.getId(), pageRequest(page, size));
-        ActivityTargets targets = findTargets(List.of(), result.getContent());
-        List<ProfileActivityReaction> content = result.getContent().stream().map(reaction ->
+        Page<Reaction> candidates = reactions.findPublicActivityByUserId(profileOwner.getId(), pageRequest(0, size));
+        List<Reaction> visible = new ArrayList<>();
+        long visibleCount = 0;
+        for (int candidatePage = 0; ; candidatePage++) {
+            Page<Reaction> batch = candidatePage == 0 ? candidates
+                    : reactions.findPublicActivityByUserId(profileOwner.getId(), pageRequest(candidatePage, size));
+            Set<Long> validChapterIds = validPublicChapterIds(batch.getContent().stream()
+                    .filter(reaction -> reaction.getTargetType() == ReactionTargetType.CHAPTER)
+                    .map(Reaction::getTargetId).collect(Collectors.toSet()));
+            for (Reaction reaction : batch.getContent()) {
+                boolean valid = reaction.getTargetType() == ReactionTargetType.NOVEL
+                        || validChapterIds.contains(reaction.getTargetId());
+                if (valid) {
+                    if (visibleCount >= (long) page * size && visible.size() < size) visible.add(reaction);
+                    visibleCount++;
+                }
+            }
+            if (!batch.hasNext()) break;
+        }
+        ActivityTargets targets = findTargets(List.of(), visible);
+        List<ProfileActivityReaction> content = visible.stream().map(reaction ->
                 new ProfileActivityReaction(reaction.getId(), reaction.getReactionType(), reaction.getTargetType(),
                         reaction.getTargetId(), targets.novelId(reaction), targets.novelTitle(reaction),
                         targets.chapterNumber(reaction), targets.chapterTitle(reaction))).toList();
-        return new ProfileActivityPage<>(content, result.getNumber(), result.getSize(),
-                result.getTotalElements(), result.getTotalPages());
+        return new ProfileActivityPage<>(content, page, size, visibleCount,
+                (int) ((visibleCount + size - 1) / size));
     }
 
     private PageRequest pageRequest(int page, int size) {
@@ -114,6 +152,21 @@ public class PublicProfileActivityService {
                 : chapters.findPublicActivityRowsByChapterIdIn(chapterIds).stream()
                 .collect(Collectors.toMap(PublicActivityChapterRow::chapterId, Function.identity()));
         return new ActivityTargets(novelRows, chapterRows);
+    }
+
+    private Set<Long> validPublicChapterIds(Collection<Long> chapterIds) {
+        if (chapterIds.isEmpty()) return Set.of();
+        return chapters.findPublicActivityRowsByChapterIdIn(chapterIds).stream()
+                .filter(row -> {
+                    try {
+                        if (ChapterPricing.isWhitespaceOnly(row.chapterTitle())) return false;
+                        ChapterPricing.characterCount(row.content());
+                        return true;
+                    }
+                    catch (IllegalArgumentException invalid) { return false; }
+                })
+                .map(PublicActivityChapterRow::chapterId)
+                .collect(Collectors.toSet());
     }
 
     private record ActivityTargets(Map<Long, Novel> novels, Map<Long, PublicActivityChapterRow> chapters) {

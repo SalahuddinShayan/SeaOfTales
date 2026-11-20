@@ -8,6 +8,8 @@ import com.seaoftales.content.repository.ChapterRepository;
 import com.seaoftales.content.repository.NovelRepository;
 import org.springframework.data.domain.PageRequest;
 import java.util.Map;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 import java.util.stream.Collectors;
 import org.springframework.stereotype.Service;
@@ -34,14 +36,32 @@ public class PublicUpdatesService {
     }
 
     private PublicHomeResponse.NovelUpdate toUpdate(Novel novel) {
-        var chapters = chapterRepository.findHomeChaptersByNovelId(novel.getId(), PageRequest.of(0, 3));
+        List<HomeChapterRow> chapters = new ArrayList<>();
+        for (int page = 0; ; page++) {
+            var batch = chapterRepository.findRecentAvailableChaptersByNovelId(novel.getId(), PageRequest.of(page, 10));
+            for (HomeChapterRow row : batch.getContent()) {
+                if (hasVisibleContent(row)) chapters.add(row);
+                if (chapters.size() == 3) break;
+            }
+            if (chapters.size() == 3 || !batch.hasNext()) break;
+        }
         var summaries = chapters.stream().map(this::toSummary).toList();
         var latest = summaries.isEmpty() ? null : summaries.getFirst().updatedAt();
         return new PublicHomeResponse.NovelUpdate(toCard(novel), latest, summaries);
     }
 
+    private boolean hasVisibleContent(HomeChapterRow row) {
+        if (ChapterPricing.isWhitespaceOnly(row.title())) return false;
+        try { ChapterPricing.characterCount(row.content()); return true; }
+        catch (IllegalArgumentException invalid) { return false; }
+    }
+
     private PublicHomeResponse.ChapterSummary toSummary(HomeChapterRow chapter) {
-        return new PublicHomeResponse.ChapterSummary(chapter.id(), chapter.novelId(), chapter.chapterNumber(), chapter.title(), chapter.updatedAt());
+        var accessState = ChapterAccessPolicy.accessStateFor(chapter.state(), chapter.accessState());
+        Long price = accessState == com.seaoftales.content.enums.ChapterAccessState.EARLY_ACCESS_PAYWALL
+                ? ChapterPricing.price(chapter.content()) : null;
+        return new PublicHomeResponse.ChapterSummary(chapter.id(), chapter.novelId(), chapter.chapterNumber(),
+                chapter.title(), chapter.updatedAt(), accessState.name(), price);
     }
 
     private PublicHomeResponse.NovelCard toCard(Novel novel) {

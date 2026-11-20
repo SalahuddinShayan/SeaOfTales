@@ -25,19 +25,24 @@ public class TranslationProcessingService {
     private final TerminologyService terminologyService;
     private final NovelRepository novelRepository;
     private final TranslationFormatter formatter;
+    private final ChapterEntitlementRepository entitlementRepository;
+    private final ChapterPriceReconciliationRepository reconciliationRepository;
     private final TranslationResponseParser parser = new TranslationResponseParser();
 
     public TranslationProcessingService(ChapterRepository chapterRepository, ChapterSourceRepository sourceRepository,
                                         ChapterTranslationRepository translationRepository, ChapterEditionRepository editionRepository,
                                         TerminologyCandidateRepository candidateRepository, TerminologyService terminologyService,
-                                        TranslationFormatter formatter, NovelRepository novelRepository) {
+                                        TranslationFormatter formatter, NovelRepository novelRepository,
+                                        ChapterEntitlementRepository entitlementRepository,
+                                        ChapterPriceReconciliationRepository reconciliationRepository) {
         this.chapterRepository = chapterRepository; this.sourceRepository = sourceRepository; this.translationRepository = translationRepository;
         this.editionRepository = editionRepository; this.candidateRepository = candidateRepository; this.terminologyService = terminologyService; this.formatter = formatter; this.novelRepository = novelRepository;
+        this.entitlementRepository=entitlementRepository; this.reconciliationRepository=reconciliationRepository;
     }
 
     @Transactional
     public SubmissionResult submit(Long chapterId, String response) {
-        Chapter chapter = chapterRepository.findById(chapterId).orElseThrow(() -> new IllegalArgumentException("Chapter not found."));
+        Chapter chapter = chapterRepository.findByIdForUpdate(chapterId).orElseThrow(() -> new IllegalArgumentException("Chapter not found."));
         ChapterSource source = sourceRepository.findByChapterId(chapterId).orElseThrow(() -> new IllegalStateException("Chapter source not found."));
         if (translationRepository.findByChapterId(chapterId).isPresent()) {
             throw new IllegalStateException("A translation already exists for this chapter. Open it for editing.");
@@ -109,12 +114,28 @@ public class TranslationProcessingService {
         if (candidateRepository.existsByChapterIdAndStatus(chapterId, TerminologyCandidateStatus.UNREVIEWED)) {
             throw new IllegalStateException("All terminology candidates must be approved or rejected before saving the edition.");
         }
-        Chapter chapter = chapterRepository.findById(chapterId).orElseThrow(() -> new IllegalArgumentException("Chapter not found."));
-        if (title == null || formattedContent == null || formattedContent.trim().isEmpty()) throw new IllegalArgumentException("Edition title and content are required.");
+        Chapter chapter = chapterRepository.findByIdForUpdate(chapterId).orElseThrow(() -> new IllegalArgumentException("Chapter not found."));
+        if (ChapterPricing.isWhitespaceOnly(title)) throw new IllegalArgumentException("Edition title is required.");
+        // Validate the same visible-text definition used by pricing before mutating the edition,
+        // chapter lifecycle, or reconciliation queue.
+        long finalizedPrice = ChapterPricing.price(formattedContent);
+        boolean completedEditing = chapter.getState() == com.seaoftales.content.enums.ChapterState.WAITING_EDIT;
         ChapterEdition edition = editionRepository.findByChapterId(chapterId).orElseGet(ChapterEdition::new);
         edition.setChapterId(chapterId); edition.setTitle(title); edition.setContent(formattedContent);
-        chapter.setState(com.seaoftales.content.enums.ChapterState.EDITED); chapterRepository.save(chapter);
-        return editionRepository.save(edition);
+        edition.incrementContentVersion();
+        ChapterEdition savedEdition = editionRepository.saveAndFlush(edition);
+        chapter.setState(com.seaoftales.content.enums.ChapterState.EDITED);
+        if (completedEditing) {
+            chapter.setAccessState(com.seaoftales.content.enums.ChapterAccessState.EARLY_ACCESS_PAYWALL);
+        }
+        chapterRepository.saveAndFlush(chapter);
+        if (entitlementRepository.existsByChapterId(chapterId)) {
+            String hash=ChapterPricing.contentHash(savedEdition.getContent());
+            if (!reconciliationRepository.existsByChapterIdAndEditionVersion(chapterId,savedEdition.getContentVersion())) {
+                reconciliationRepository.saveAndFlush(new ChapterPriceReconciliation(chapterId,savedEdition.getId(),savedEdition.getContentVersion(),hash,finalizedPrice));
+            }
+        }
+        return savedEdition;
     }
 
     private TerminologyCandidate decide(Long candidateId, TerminologyCandidateStatus status) {

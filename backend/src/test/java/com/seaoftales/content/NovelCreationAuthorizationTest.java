@@ -4,6 +4,9 @@ import com.seaoftales.content.entity.Novel;
 import com.seaoftales.content.service.NovelService;
 import com.seaoftales.content.service.PublicChapterReaderService;
 import com.seaoftales.content.service.PublicNovelService;
+import com.seaoftales.content.service.ChapterAccessPolicy;
+import com.seaoftales.content.dto.ChapterAccessResolution;
+import com.seaoftales.content.dto.PublicChapterReaderResponse;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -37,6 +40,9 @@ class NovelCreationAuthorizationTest {
 
     @MockitoBean
     private PublicChapterReaderService publicChapterReaderService;
+
+    @MockitoBean
+    private ChapterAccessPolicy chapterAccessPolicy;
 
     @Test
     void anonymousUserCannotCreateNovel() throws Exception {
@@ -77,6 +83,11 @@ class NovelCreationAuthorizationTest {
 
     @Test
     void publicNovelReadingEndpointsRemainAccessible() throws Exception {
+        when(chapterAccessPolicy.resolve(1L, 1L, null, null)).thenReturn(new ChapterAccessResolution(
+                "READABLE", java.util.Map.of(), null, null,
+                new PublicChapterReaderResponse(new PublicChapterReaderResponse.NovelDetails(1L, "Novel"),
+                        new PublicChapterReaderResponse.ChapterDetails(1L, 1L, "1", "Chapter", "Text", java.time.Instant.now()),
+                        new PublicChapterReaderResponse.Navigation(null, null))));
         mockMvc.perform(get("/api/novels/1/public"))
                 .andExpect(status().isOk());
         mockMvc.perform(get("/api/novels/1/chapters/1/public"))

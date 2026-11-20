@@ -22,6 +22,11 @@ public record PublicNovelResponse(
             Long novelId,
             String chapterNumber,
             String title,
-            Instant updatedAt) {
+            Instant updatedAt,
+            String accessState,
+            Long price) {
+        public ChapterDetails(Long id,Long novelId,String chapterNumber,String title,Instant updatedAt) {
+            this(id,novelId,chapterNumber,title,updatedAt,"RELEASED",null);
+        }
     }
 }

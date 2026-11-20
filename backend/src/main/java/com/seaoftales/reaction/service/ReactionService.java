@@ -4,6 +4,7 @@ import com.seaoftales.content.entity.Chapter;
 import com.seaoftales.content.enums.ChapterState;
 import com.seaoftales.content.repository.ChapterRepository;
 import com.seaoftales.content.repository.NovelRepository;
+import com.seaoftales.content.service.ChapterAccessPolicy;
 import com.seaoftales.identity.entity.User;
 import com.seaoftales.identity.repository.UserRepository;
 import com.seaoftales.reaction.dto.ReactionSummary;
@@ -23,20 +24,22 @@ public class ReactionService {
     private final UserRepository users;
     private final NovelRepository novels;
     private final ChapterRepository chapters;
+    private final ChapterAccessPolicy accessPolicy;
 
     public ReactionService(ReactionRepository reactions, UserRepository users,
-                           NovelRepository novels, ChapterRepository chapters) {
+                           NovelRepository novels, ChapterRepository chapters, ChapterAccessPolicy accessPolicy) {
         this.reactions = reactions;
         this.users = users;
         this.novels = novels;
         this.chapters = chapters;
+        this.accessPolicy = accessPolicy;
     }
 
     @Transactional(readOnly = true)
     public ReactionSummary summary(ReactionTargetType targetType, Long targetId, String username) {
         requirePositiveId(targetId);
-        requireTarget(targetType, targetId);
         Long userId = username == null ? null : users.findByUsername(username).map(User::getId).orElse(null);
+        requireTarget(targetType, targetId, userId);
         return buildSummary(targetType, targetId, userId);
     }
 
@@ -44,11 +47,10 @@ public class ReactionService {
     public ReactionSummary toggle(String username, ReactionTargetType targetType, Long targetId,
                                   ReactionType reactionType) {
         requirePositiveId(targetId);
-        requireTarget(targetType, targetId);
-
         // Serializes writes for this user while allowing unrelated users/targets to proceed concurrently.
         User user = users.findByUsernameForUpdate(username)
                 .orElseThrow(() -> new IllegalArgumentException("Authenticated user was not found."));
+        requireTarget(targetType, targetId, user.getId());
         Reaction existing = reactions.findByUserIdAndTargetTypeAndTargetId(user.getId(), targetType, targetId)
                 .orElse(null);
         if (existing == null) {
@@ -62,10 +64,10 @@ public class ReactionService {
         return buildSummary(targetType, targetId, user.getId());
     }
 
-    private void requireTarget(ReactionTargetType targetType, Long targetId) {
+    private void requireTarget(ReactionTargetType targetType, Long targetId, Long userId) {
         boolean exists = switch (targetType) {
             case NOVEL -> novels.existsById(targetId);
-            case CHAPTER -> chapters.existsPublicChapterById(targetId);
+            case CHAPTER -> accessPolicy.canReadChapter(targetId, userId);
         };
         if (!exists) throw new TargetNotFoundException();
     }

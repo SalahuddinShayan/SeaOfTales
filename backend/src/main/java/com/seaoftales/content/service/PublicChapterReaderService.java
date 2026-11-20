@@ -23,7 +23,9 @@ public class PublicChapterReaderService {
     public PublicChapterReaderResponse getChapter(Long novelId, Long chapterId) {
         Novel novel = novelRepository.findById(novelId)
                 .orElseThrow(() -> new IllegalArgumentException("Chapter not found."));
-        List<PublicChapterReaderRow> chapters = chapterRepository.findPublicChapterReaderRowsByNovelId(novelId);
+        List<PublicChapterReaderRow> chapters = chapterRepository.findPublicChapterReaderRowsByNovelId(novelId).stream()
+                .filter(PublicChapterReaderService::hasVisibleContent)
+                .toList();
         int index = -1;
         for (int i = 0; i < chapters.size(); i++) {
             if (chapters.get(i).id().equals(chapterId)) {
@@ -44,5 +46,11 @@ public class PublicChapterReaderService {
                         chapter.id(), chapter.novelId(), chapter.chapterNumber(),
                         chapter.title(), chapter.content(), chapter.updatedAt()),
                 new PublicChapterReaderResponse.Navigation(previousId, nextId));
+    }
+
+    private static boolean hasVisibleContent(PublicChapterReaderRow chapter) {
+        if (ChapterPricing.isWhitespaceOnly(chapter.title())) return false;
+        try { ChapterPricing.characterCount(chapter.content()); return true; }
+        catch (IllegalArgumentException invalid) { return false; }
     }
 }

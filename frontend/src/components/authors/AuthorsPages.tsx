@@ -8,6 +8,7 @@ import NovelCard from "@/components/catalog/NovelCard";
 import type { NovelSummary } from "@/components/home/home-types";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteNavbar from "@/components/site/SiteNavbar";
+import { authorSupportHref } from "@/lib/author-gift-session";
 
 type Author = {
   username: string;
@@ -168,6 +169,9 @@ export function AuthorProfilePage() {
                 <p className="mt-2 text-sm text-[var(--page-muted)]">
                   {author.publicNovelCount} {author.publicNovelCount === 1 ? "public novel" : "public novels"}
                 </p>
+                <Link href={authorSupportHref(author.username)} className="mt-3 inline-block text-sm font-medium text-[var(--page-accent)] underline underline-offset-4">
+                  Support Author
+                </Link>
               </div>
             </header>
             <section aria-labelledby="author-novels-heading">

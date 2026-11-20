@@ -17,6 +17,7 @@ import com.seaoftales.content.entity.Chapter;
 import com.seaoftales.content.entity.ChapterEdition;
 import com.seaoftales.content.entity.Novel;
 import com.seaoftales.content.enums.ChapterState;
+import com.seaoftales.content.enums.ChapterAccessState;
 import com.seaoftales.content.enums.Language;
 import com.seaoftales.content.enums.NovelStatus;
 import com.seaoftales.content.repository.ChapterEditionRepository;
@@ -295,6 +296,7 @@ class CommentApiIntegrationTest {
         item.setNovelId(novel.getId());
         item.setChapterNumber(UUID.randomUUID().toString());
         item.setState(state);
+        if (state == ChapterState.EDITED && withEdition) item.setAccessState(ChapterAccessState.RELEASED);
         item = chapters.saveAndFlush(item);
         if (withEdition) {
             ChapterEdition edition = new ChapterEdition();

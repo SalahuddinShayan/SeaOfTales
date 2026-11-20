@@ -13,6 +13,7 @@ import com.seaoftales.comment.repository.CommentRepository;
 import com.seaoftales.comment.repository.CommentVoteRepository;
 import com.seaoftales.content.repository.ChapterRepository;
 import com.seaoftales.content.repository.NovelRepository;
+import com.seaoftales.content.service.ChapterAccessPolicy;
 import com.seaoftales.identity.entity.User;
 import com.seaoftales.identity.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -45,11 +46,13 @@ public class CommentService {
     private final UserRepository users;
     private final NovelRepository novels;
     private final ChapterRepository chapters;
+    private final ChapterAccessPolicy accessPolicy;
     private final long postingCooldownSeconds;
 
     public CommentService(CommentRepository comments, CommentVoteRepository votes,
                           CommentReportRepository reports, UserRepository users,
                           NovelRepository novels, ChapterRepository chapters,
+                          ChapterAccessPolicy accessPolicy,
                           @Value("${seaoftales.comments.posting-cooldown-seconds:30}") long postingCooldownSeconds) {
         if (postingCooldownSeconds < 0) throw new IllegalArgumentException("Comment posting cooldown cannot be negative.");
         this.comments = comments;
@@ -58,12 +61,13 @@ public class CommentService {
         this.users = users;
         this.novels = novels;
         this.chapters = chapters;
+        this.accessPolicy = accessPolicy;
         this.postingCooldownSeconds = postingCooldownSeconds;
     }
 
     @Transactional(readOnly = true)
     public CommentDtos.CommentPage list(CommentTargetType targetType, Long targetId, String username, int page, int size) {
-        requireTarget(targetType, targetId);
+        requireTarget(targetType, targetId, username);
         PageRequest request = pageRequest(page, size);
         Page<Comment> roots = comments.findByTargetTypeAndTargetIdAndParentCommentIdIsNullOrderByCreatedAtAscIdAsc(
                 targetType, targetId, request);
@@ -97,7 +101,7 @@ public class CommentService {
     @Transactional(readOnly = true)
     public CommentDtos.ReplyPage listReplies(CommentTargetType targetType, Long targetId, Long parentId,
                                              String username, int page, int size) {
-        requireTarget(targetType, targetId);
+        requireTarget(targetType, targetId, username);
         Comment parent = comments.findById(parentId)
                 .orElseThrow(() -> CommentApiException.notFound("Comment not found."));
         if (parent.getParentCommentId() != null) throw CommentApiException.badRequest("Replies cannot have replies.");
@@ -113,8 +117,8 @@ public class CommentService {
 
     @Transactional
     public CommentDtos.CommentView create(String username, CommentTargetType targetType, Long targetId, String rawBody) {
-        requireTarget(targetType, targetId);
         User actor = actorForWrite(username);
+        requireTarget(targetType, targetId, username);
         String body = validateBody(rawBody);
         ensureNotDuplicate(actor.getId(), targetType, targetId, body, null);
         enforceCooldown(actor.getId());
@@ -134,7 +138,7 @@ public class CommentService {
         if (parent.getTargetType() != targetType || !parent.getTargetId().equals(targetId)) {
             throw CommentApiException.badRequest("Reply target must match the parent comment target.");
         }
-        requireTarget(parent.getTargetType(), parent.getTargetId());
+        requireTarget(parent.getTargetType(), parent.getTargetId(), username);
         String body = validateBody(rawBody);
         ensureNotDuplicate(actor.getId(), parent.getTargetType(), parent.getTargetId(), body, null);
         enforceCooldown(actor.getId());
@@ -147,6 +151,7 @@ public class CommentService {
     public CommentDtos.CommentView edit(String username, Long commentId, String rawBody) {
         User actor = actorForWrite(username);
         Comment comment = lockComment(commentId);
+        requireCommentAccess(comment, actor.getId());
         requireOwnerOrAdmin(actor, comment);
         String body = validateBody(rawBody);
         if (!comment.getBody().equals(body)) {
@@ -162,6 +167,7 @@ public class CommentService {
     public void delete(String username, Long commentId) {
         User actor = actorForWrite(username);
         Comment comment = lockComment(commentId);
+        requireCommentAccess(comment, actor.getId());
         requireOwnerOrAdmin(actor, comment);
         if (comment.getParentCommentId() == null) {
             votes.deleteByParentOrReplyIds(commentId);
@@ -180,6 +186,7 @@ public class CommentService {
         if (requestedVote == null) throw CommentApiException.badRequest("Vote type is required.");
         User actor = actorForWrite(username);
         Comment comment = lockComment(commentId);
+        requireCommentAccess(comment, actor.getId());
         CommentVote existing = votes.findByUserIdAndCommentId(actor.getId(), commentId).orElse(null);
         if (existing == null) votes.saveAndFlush(new CommentVote(actor.getId(), commentId, requestedVote));
         else if (existing.getVoteType() == requestedVote) votes.delete(existing);
@@ -193,7 +200,8 @@ public class CommentService {
     @Transactional
     public CommentDtos.VoteResult removeVote(String username, Long commentId) {
         User actor = actorForWrite(username);
-        lockComment(commentId);
+        Comment comment = lockComment(commentId);
+        requireCommentAccess(comment, actor.getId());
         votes.findByUserIdAndCommentId(actor.getId(), commentId).ifPresent(votes::delete);
         return voteResult(commentId, actor.getId());
     }
@@ -202,7 +210,8 @@ public class CommentService {
     public CommentDtos.ReportReceipt report(String username, Long commentId, CommentReportCategory category) {
         if (category == null) throw CommentApiException.badRequest("Report category is required.");
         User actor = actorForWrite(username);
-        lockComment(commentId);
+        Comment comment = lockComment(commentId);
+        requireCommentAccess(comment, actor.getId());
         if (reports.findByUserIdAndCommentId(actor.getId(), commentId).isPresent()) {
             throw CommentApiException.conflict("duplicate_report", "You have already reported this item.");
         }
@@ -334,14 +343,23 @@ public class CommentService {
                 && !actor.getId().equals(comment.getAuthorUserId())) throw CommentApiException.forbidden();
     }
 
-    private void requireTarget(CommentTargetType type, Long id) {
+    private void requireTarget(CommentTargetType type, Long id, String username) {
         if (type == null) throw CommentApiException.badRequest("Unsupported comment target type.");
         if (id == null || id < 1) throw CommentApiException.badRequest("Invalid comment target ID.");
         boolean exists = switch (type) {
             case NOVEL -> novels.existsById(id);
-            case CHAPTER -> chapters.existsPublicChapterById(id);
+            case CHAPTER -> {
+                Long userId=username==null?null:users.findByUsername(username).map(User::getId).orElse(null);
+                yield accessPolicy.canReadChapter(id,userId);
+            }
         };
         if (!exists) throw CommentApiException.notFound("Comment target not found.");
+    }
+
+    private void requireCommentAccess(Comment comment, Long userId) {
+        if (users.findById(userId).map(user -> user.getRole() == com.seaoftales.identity.enums.UserRole.ADMIN).orElse(false)) return;
+        if(comment.getTargetType()==CommentTargetType.CHAPTER && !accessPolicy.canReadChapter(comment.getTargetId(),userId))
+            throw CommentApiException.notFound("Comment not found.");
     }
 
     private String validateBody(String rawBody) {

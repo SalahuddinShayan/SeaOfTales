@@ -22,7 +22,12 @@ public record PublicHomeResponse(
             Long novelId,
             String chapterNumber,
             String title,
-            Instant updatedAt) {
+            Instant updatedAt,
+            String accessState,
+            Long price) {
+        public ChapterSummary(Long id, Long novelId, String chapterNumber, String title, Instant updatedAt) {
+            this(id, novelId, chapterNumber, title, updatedAt, "RELEASED", null);
+        }
     }
 
     public record PopularNovel(NovelCard novel, ChapterSummary latestChapter) {

@@ -23,6 +23,9 @@ public class ChapterSource {
     @Column(nullable = false, columnDefinition = "LONGTEXT")
     private String content;
 
+    @Column(name = "translation_instructions", length = 4000)
+    private String translationInstructions;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -56,6 +59,14 @@ public class ChapterSource {
 
     public void setContent(String content) {
         this.content = content;
+    }
+
+    public String getTranslationInstructions() {
+        return translationInstructions;
+    }
+
+    public void setTranslationInstructions(String translationInstructions) {
+        this.translationInstructions = translationInstructions;
     }
 
     public Instant getCreatedAt() {

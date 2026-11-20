@@ -13,6 +13,8 @@ export type ChapterSummary = {
   chapterNumber: string;
   title: string;
   updatedAt: string;
+  accessState: "EARLY_ACCESS_PAYWALL" | "RELEASED";
+  price: number | null;
 };
 
 export type PopularNovel = {

@@ -24,6 +24,10 @@ public class ChapterEdition {
     @Column(nullable = false, columnDefinition = "LONGTEXT")
     private String content;
 
+    // Nullable on legacy rows; every subsequent finalized save increments this durable revision.
+    @Column(name = "content_version")
+    private Long contentVersion;
+
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
     private Instant createdAt;
@@ -70,4 +74,7 @@ public class ChapterEdition {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+
+    public long getContentVersion() { return contentVersion == null ? 0L : contentVersion; }
+    public void incrementContentVersion() { contentVersion = getContentVersion() + 1L; }
 }

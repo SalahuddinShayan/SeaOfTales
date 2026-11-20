@@ -1,6 +1,7 @@
 package com.seaoftales.content.repository;
 
 import com.seaoftales.content.entity.Novel;
+import com.seaoftales.content.dto.AuthorNovelSummary;
 import com.seaoftales.content.enums.Language;
 import com.seaoftales.content.enums.NovelStatus;
 import org.springframework.data.domain.Page;
@@ -14,6 +15,17 @@ import java.util.List;
 
 public interface NovelRepository extends JpaRepository<Novel, Long>, JpaSpecificationExecutor<Novel> {
 	List<Novel> findAllByOrderByCreatedAtAscIdAsc();
+
+    @Query("""
+            SELECT new com.seaoftales.content.dto.AuthorNovelSummary(
+                novel.id, novel.title, novel.sourceLanguage, novel.status, COUNT(chapter.id), MAX(chapter.updatedAt))
+            FROM Novel novel
+            LEFT JOIN Chapter chapter ON chapter.novelId = novel.id
+            WHERE LOWER(novel.authorUsername) = LOWER(:authorUsername)
+            GROUP BY novel.id, novel.title, novel.sourceLanguage, novel.status
+            ORDER BY LOWER(novel.title), novel.id
+            """)
+    List<AuthorNovelSummary> findAuthorNovelSummaries(@Param("authorUsername") String authorUsername);
 
     // Group chapter timestamps per novel before pagination; globally sorted chapters would duplicate novels.
 	@Query(value = """

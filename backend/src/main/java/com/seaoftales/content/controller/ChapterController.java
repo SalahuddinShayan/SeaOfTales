@@ -40,6 +40,10 @@ public class ChapterController {
             var edition = chapterEditionRepository.findByChapterId(chapter.getId()).orElse(null);
             item.put("title", chapter.getState().name().equals("EDITED") && edition != null && edition.getTitle() != null && !edition.getTitle().isBlank() ? edition.getTitle() : source.getTitle());
             item.put("state", chapter.getState());
+            item.put("accessState", chapter.getAccessState());
+            item.put("editionComplete", edition != null
+                    && edition.getTitle() != null && !edition.getTitle().isBlank()
+                    && edition.getContent() != null && !edition.getContent().isBlank());
             item.put("translationExists", chapterTranslationRepository.findByChapterId(chapter.getId()).isPresent());
             item.put("createdAt", chapter.getCreatedAt());
             item.put("updatedAt", chapter.getUpdatedAt());
@@ -99,7 +103,7 @@ public class ChapterController {
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("chapterId", source.getChapterId());
             response.put("novelId", request.novelId());
-            response.put("chapterNumber", request.chapterNumber().trim());
+            response.put("chapterNumber", chapterService.getById(source.getChapterId()).getChapterNumber());
             response.put("title", source.getTitle());
             response.put("state", "UPLOADED");
             return ResponseEntity.status(HttpStatus.CREATED).body(response);

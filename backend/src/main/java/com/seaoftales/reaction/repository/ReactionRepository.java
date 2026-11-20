@@ -26,6 +26,9 @@ public interface ReactionRepository extends JpaRepository<Reaction, Long> {
                     JOIN ChapterEdition edition ON edition.chapterId = chapter.id
                     WHERE chapter.id = reaction.targetId
                       AND chapter.state = com.seaoftales.content.enums.ChapterState.EDITED
+                      AND chapter.accessState = com.seaoftales.content.enums.ChapterAccessState.RELEASED
+                      AND (chapter.temporarilyUnavailable = false OR chapter.temporarilyUnavailable IS NULL)
+                      AND TRIM(edition.title) <> ''
                   ))
               )
             """,
@@ -42,6 +45,9 @@ public interface ReactionRepository extends JpaRepository<Reaction, Long> {
                     JOIN ChapterEdition edition ON edition.chapterId = chapter.id
                     WHERE chapter.id = reaction.targetId
                       AND chapter.state = com.seaoftales.content.enums.ChapterState.EDITED
+                      AND chapter.accessState = com.seaoftales.content.enums.ChapterAccessState.RELEASED
+                      AND (chapter.temporarilyUnavailable = false OR chapter.temporarilyUnavailable IS NULL)
+                      AND TRIM(edition.title) <> ''
                   ))
               )
             """)

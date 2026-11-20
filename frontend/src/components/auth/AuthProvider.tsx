@@ -10,9 +10,12 @@ import {
   type ReactNode,
 } from "react";
 
+export type PreferredLanguage = "ENGLISH" | "JAPANESE" | "KOREAN";
+
 export type SessionUser = {
   username: string;
   role: string;
+  preferredLanguage: PreferredLanguage;
 };
 
 type AuthStatus = "loading" | "authenticated" | "unauthenticated";

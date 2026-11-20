@@ -8,6 +8,7 @@ import { useAuth } from "@/components/auth/AuthProvider";
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteNavbar from "@/components/site/SiteNavbar";
 import ProfileActivitySection from "@/components/profiles/ProfileActivitySection";
+import ProfileWalletSummary from "@/components/profiles/ProfileWalletSummary";
 
 type Profile = { username: string; role: string; profilePicture: string | null };
 
@@ -44,6 +45,6 @@ export default function PublicProfilePage() {
       <p className="home-eyebrow">{label(profile.role) || "Profile"}</p><h1>{profile.username}</h1>
       {label(profile.role) && <p className="profile-card__role">{label(profile.role)}</p>}
       {owner && <nav className="profile-card__actions" aria-label="Profile actions"><Link href="/account/profile">Edit Profile</Link><Link href="/account/password">Change Password</Link></nav>}
-    </section><ProfileActivitySection key={profile.username} username={profile.username} /></>}
+    </section>{owner && <ProfileWalletSummary />}<ProfileActivitySection key={profile.username} username={profile.username} /></>}
   </main><SiteFooter /></div>;
 }

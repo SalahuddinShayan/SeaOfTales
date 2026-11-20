@@ -4,6 +4,7 @@ import com.seaoftales.content.entity.Chapter;
 import com.seaoftales.content.entity.ChapterEdition;
 import com.seaoftales.content.entity.Novel;
 import com.seaoftales.content.enums.ChapterState;
+import com.seaoftales.content.enums.ChapterAccessState;
 import com.seaoftales.content.enums.Language;
 import com.seaoftales.content.enums.NovelStatus;
 import com.seaoftales.content.repository.ChapterEditionRepository;
@@ -72,6 +73,7 @@ class ReactionIntegrationTest {
         chapter.setNovelId(novel.getId());
         chapter.setChapterNumber("1");
         chapter.setState(ChapterState.EDITED);
+        chapter.setAccessState(ChapterAccessState.RELEASED);
         chapter = chapters.save(chapter);
         ChapterEdition edition = new ChapterEdition();
         edition.setChapterId(chapter.getId());
@@ -86,10 +88,12 @@ class ReactionIntegrationTest {
             var summary = service.toggle(reader.getUsername(), ReactionTargetType.NOVEL, novel.getId(), type);
             assertEquals(type, summary.currentUserReaction());
             assertEquals(1L, summary.total());
-            assertEquals(1, reactions.count());
+            assertEquals(type, reactions.findByUserIdAndTargetTypeAndTargetId(
+                    reader.getId(), ReactionTargetType.NOVEL, novel.getId()).orElseThrow().getReactionType());
         }
         assertEquals(6, ReactionType.values().length);
-        assertEquals(1, reactions.count());
+        assertEquals(ReactionType.FIRE, reactions.findByUserIdAndTargetTypeAndTargetId(
+                reader.getId(), ReactionTargetType.NOVEL, novel.getId()).orElseThrow().getReactionType());
     }
 
     @Test
