@@ -2,11 +2,13 @@ package com.seaoftales.knowledge.service;
 
 import com.seaoftales.content.repository.NovelRepository;
 import com.seaoftales.knowledge.entity.PromptInstruction;
+import com.seaoftales.knowledge.dto.PromptInstructionUpdateRequest;
 import com.seaoftales.knowledge.enums.PromptInstructionScope;
 import com.seaoftales.knowledge.repository.PromptInstructionRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import com.seaoftales.content.enums.Language;
 
 @Service
@@ -31,6 +33,33 @@ public class PromptInstructionService {
     }
 
     public PromptInstruction create(PromptInstruction promptInstruction) {
+        validateAndNormalize(promptInstruction);
+        return promptInstructionRepository.save(promptInstruction);
+    }
+
+    public PromptInstruction update(Long id, PromptInstructionUpdateRequest request) {
+        PromptInstruction existing = promptInstructionRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Prompt instruction not found."));
+
+        PromptInstruction updatedValues = new PromptInstruction();
+        updatedValues.setScope(request.scope());
+        updatedValues.setLanguage(request.language());
+        updatedValues.setNovelId(request.novelId());
+        updatedValues.setInstruction(request.instruction());
+        updatedValues.setPriority(request.priority());
+        updatedValues.setEnabled(request.enabled());
+        validateAndNormalize(updatedValues);
+
+        existing.setScope(updatedValues.getScope());
+        existing.setLanguage(updatedValues.getLanguage());
+        existing.setNovelId(updatedValues.getNovelId());
+        existing.setInstruction(updatedValues.getInstruction());
+        existing.setPriority(updatedValues.getPriority());
+        existing.setEnabled(updatedValues.isEnabled());
+        return promptInstructionRepository.save(existing);
+    }
+
+    private void validateAndNormalize(PromptInstruction promptInstruction) {
         if (promptInstruction.getScope() == null) {
             throw new IllegalArgumentException("Scope is required.");
         }
@@ -65,6 +94,5 @@ public class PromptInstructionService {
         }
 
         promptInstruction.setInstruction(promptInstruction.getInstruction().trim());
-        return promptInstructionRepository.save(promptInstruction);
     }
 }

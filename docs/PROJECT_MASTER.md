@@ -6,8 +6,9 @@
 **Website:** https://seaoftales.com  
 **Repository:** SeaOfTales (monorepo)  
 **Architecture direction:** Modular Monolith  
-**Current development phase:** Phase 2 — Platform Development  
-**Current focus:** Author Portal MVP
+**Current development phase:** Phase 3 — Business, Infrastructure and Launch
+**Phase 2 status:** Functionally complete and signed off (1 December 2026)
+**Current focus:** Phase 3 planning and execution; production readiness is not implied by Phase 2 sign-off
 
 ---
 
@@ -392,7 +393,7 @@ It includes:
 - Public website.
 - Reader functionality.
 - Author functionality.
-- Editorial functionality.
+- Admin-led editorial operations through the established chapter lifecycle. A dedicated Editor portal/workflow is deferred to Phase 4.
 - Administrative functionality.
 - Platform currency.
 - Chapter purchases.
@@ -421,7 +422,15 @@ The following are intentionally outside Phase 2:
 
 **Outcome:** Sea of Tales becomes a complete functional platform that is ready to be operated as a service, although it does not necessarily need to be publicly launched yet.
 
-**Status: IN PROGRESS.**
+**Status: FUNCTIONALLY COMPLETE AND SIGNED OFF (1 DECEMBER 2026).**
+
+**Phase 2 sign-off update (1 December 2026):** The Phase 2 public website,
+Reader, Author Portal, accepted Admin scope, and Platform Fundamentals are
+functionally complete and signed off. Final English, Korean, and Japanese
+Author Portal browser acceptance and final CSRF browser verification are
+recorded in the project task history. This sign-off does not claim production
+deployment or commercial launch readiness. See `DEVELOPMENT_STATUS.md` for
+acceptance limitations, deferred performance work, and Phase 3 prerequisites.
 
 ## Phase 3 — Business, Infrastructure and Launch
 
@@ -476,7 +485,7 @@ The objective is to automate the existing workflow, not rebuild it.
 
 **Outcome:** Sea of Tales becomes an operationally established service with licensed initial content, automated translation capability, production infrastructure, and a live deployment.
 
-**Status: NOT STARTED.**
+**Status: NEXT (planning/execution not yet started).**
 
 ## Phase 4 — Monetization, Automation and Growth
 
@@ -492,6 +501,8 @@ This phase includes:
 - Additional monetization experiments.
 - Reader-retention features.
 - Further automation and platform improvements.
+- Dedicated Editor portal/workflow (deferred from Phase 2).
+- Genre metadata and catalogue genre filtering (deferred from Phase 2).
 
 **Outcome:** Sea of Tales evolves into a more sustainable and automated platform.
 
@@ -507,13 +518,13 @@ The following is the planned public-facing page structure.
 2. Novels — `/novels`
    - Search.
    - Sorting.
-   - Genre filters.
+   - Genre filters (deferred; not part of Phase 2).
    - Language filters.
    - Status filters.
    - Additional filters when justified.
    - An Updates view or filter may be incorporated into the Novels page rather than requiring a separate page.
-3. Novel Page — `/novels/{slug}`
-4. Chapter Reader — `/novels/{novelSlug}/chapters/{chapterSlug}`
+3. Novel Page — `/novels/{novelId}` (numeric ID route)
+4. Chapter Reader — `/novels/{novelId}/chapters/{chapterId}` (numeric ID route)
 
 ## Information Pages
 
@@ -536,8 +547,8 @@ Series functionality may be considered later if actual business or data-model re
 
 ## Reader / Platform Pages
 
-14. Support Author — `/support`
-15. Membership — `/membership`
+14. Support Author — `/support-author`
+15. Membership — Phase 4 planned feature; no current route is implied.
 
 The Support Author page may initially be informational and later connect to the actual Support Author functionality and platform currency.
 
@@ -545,7 +556,7 @@ The Membership page is planned for the monetization stage and does not imply tha
 
 # 14. Current Development Focus
 
-The current development phase is Phase 2.
+The current development phase is Phase 3. Phase 2 is functionally complete and signed off; production deployment and commercial launch readiness remain separate Phase 3 work.
 
 The Author Portal MVP has been implemented and tested.
 

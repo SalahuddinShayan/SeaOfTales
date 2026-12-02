@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch as fetch } from "@/lib/api-fetch.mjs";
 import Link from "next/link"; import { useParams, useRouter } from "next/navigation"; import { useEffect, useState } from "react";
 type Candidate={id:number;sourceTerm:string;translatedTerm:string;type:string;gender:string|null;nameStyle:string|null;notes:string|null;status:string};
 type Options={types:string[];genders:string[];nameStyles:string[]}; type Result={translation:{title:string;content:string};formattedContent:string;validationIssues:string[];candidates:Candidate[]};

@@ -1,7 +1,9 @@
 "use client";
+import { apiFetch as fetch } from "@/lib/api-fetch.mjs";
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import AdminNavigation from "@/components/admin/AdminNavigation";
 
 interface NovelOptions {
     sourceLanguages: string[];
@@ -144,14 +146,19 @@ export default function NewNovelPage() {
 
     if (loading) {
         return (
+            <>
+            <AdminNavigation />
             <main className="min-h-screen bg-[#07141c] px-6 py-10 text-white sm:px-10 lg:px-16">
                 <p className="text-white/75">Loading novel options...</p>
             </main>
+            </>
         );
     }
 
     return (
-        <main className="relative min-h-screen overflow-hidden bg-[#07141c] text-white">
+        <>
+            <AdminNavigation />
+            <main className="relative min-h-screen overflow-hidden bg-[#07141c] text-white">
             <div
                 className="absolute inset-0 bg-cover bg-center opacity-25"
                 style={{ backgroundImage: "url('/images/sea-night.png')" }}
@@ -282,6 +289,7 @@ export default function NewNovelPage() {
                     )}
                 </section>
             </div>
-        </main>
+            </main>
+        </>
     );
 }

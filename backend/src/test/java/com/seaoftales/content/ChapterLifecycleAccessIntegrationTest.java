@@ -40,6 +40,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -147,35 +148,35 @@ class ChapterLifecycleAccessIntegrationTest {
         String request = accessRequest(editable, ChapterAccessState.RELEASED);
 
         for (String role : new String[]{"READER", "AUTHOR"}) {
-            mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId())
+            mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId()).with(csrf())
                             .with(user("user").roles(role)).contentType(MediaType.APPLICATION_JSON).content(request))
                     .andExpect(status().isForbidden());
         }
 
-        mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId())
+        mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId()).with(csrf())
                         .with(user("editor").roles("EDITOR")).contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.accessState").value("RELEASED"))
                 .andExpect(jsonPath("$.content").doesNotExist());
 
-        mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId())
+        mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId()).with(csrf())
                         .with(user("admin").roles("ADMIN")).contentType(MediaType.APPLICATION_JSON).content(request))
                 .andExpect(status().isConflict());
 
         Chapter incomplete = saveChapter(ChapterState.EDITED, null, false);
-        mvc.perform(patch("/api/editor/chapters/{id}/access-state", incomplete.getId())
+        mvc.perform(patch("/api/editor/chapters/{id}/access-state", incomplete.getId()).with(csrf())
                         .with(user("editor").roles("EDITOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content(accessRequest(incomplete, ChapterAccessState.RELEASED)))
                 .andExpect(status().isConflict());
 
-        mvc.perform(patch("/api/editor/chapters/{id}/access-state", 987654321L)
+        mvc.perform(patch("/api/editor/chapters/{id}/access-state", 987654321L).with(csrf())
                         .with(user("editor").roles("EDITOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accessState\":\"RELEASED\",\"expectedAccessState\":null,\"expectedUpdatedAt\":\"2025-01-01T00:00:00Z\"}"))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId())
+        mvc.perform(patch("/api/editor/chapters/{id}/access-state", editable.getId()).with(csrf())
                         .with(user("editor").roles("EDITOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accessState\":\"PUBLIC\",\"expectedUpdatedAt\":\"2025-01-01T00:00:00Z\"}"))
@@ -192,7 +193,7 @@ class ChapterLifecycleAccessIntegrationTest {
         translation.setValidationStatus("VALID");
         translations.saveAndFlush(translation);
 
-        mvc.perform(post("/api/chapters/{id}/prompt", chapter.getId()))
+        mvc.perform(post("/api/chapters/{id}/prompt", chapter.getId()).with(csrf()))
                 .andExpect(status().isForbidden());
         mvc.perform(get("/api/chapters/{id}/translation", chapter.getId()))
                 .andExpect(status().isForbidden());

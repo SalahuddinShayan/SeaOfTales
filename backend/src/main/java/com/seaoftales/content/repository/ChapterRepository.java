@@ -8,6 +8,7 @@ import com.seaoftales.content.dto.PublicNovelChapterRow;
 import com.seaoftales.content.dto.PublicChapterReaderRow;
 import com.seaoftales.content.dto.ChapterListingRow;
 import com.seaoftales.content.dto.AuthorChapterProgress;
+import com.seaoftales.content.dto.AuthorChapterContribution;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.domain.Pageable;
 import org.springframework.data.domain.Page;
@@ -20,6 +21,28 @@ import java.util.Collection;
 import java.util.List;
 
 public interface ChapterRepository extends JpaRepository<Chapter, Long> {
+
+    @Query(value = """
+            SELECT new com.seaoftales.content.dto.AuthorChapterContribution(
+                chapter.id, novel.id, novel.title, chapter.chapterNumber, source.title,
+                chapter.state, source.createdAt, chapter.updatedAt)
+            FROM Chapter chapter
+            JOIN Novel novel ON novel.id = chapter.novelId
+            JOIN ChapterSource source ON source.chapterId = chapter.id
+            WHERE LOWER(novel.authorUsername) = LOWER(:authorUsername)
+              AND source.origin = com.seaoftales.content.enums.ChapterOrigin.AUTHOR_SUBMISSION
+            ORDER BY source.createdAt DESC, chapter.id DESC
+            """,
+            countQuery = """
+            SELECT COUNT(chapter)
+            FROM Chapter chapter
+            JOIN Novel novel ON novel.id = chapter.novelId
+            JOIN ChapterSource source ON source.chapterId = chapter.id
+            WHERE LOWER(novel.authorUsername) = LOWER(:authorUsername)
+              AND source.origin = com.seaoftales.content.enums.ChapterOrigin.AUTHOR_SUBMISSION
+            """)
+    Page<AuthorChapterContribution> findAuthorSubmissionsByCurrentAssignment(
+            @Param("authorUsername") String authorUsername, Pageable pageable);
 
     @Query(value = """
             SELECT new com.seaoftales.content.dto.AuthorChapterProgress(

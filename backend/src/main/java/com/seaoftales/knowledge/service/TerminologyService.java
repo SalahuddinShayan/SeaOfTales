@@ -8,7 +8,9 @@ import com.seaoftales.knowledge.repository.TerminologyRepository;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
+import java.util.NoSuchElementException;
 import com.seaoftales.content.enums.Language;
+import com.seaoftales.knowledge.dto.TerminologyUpdateRequest;
 
 @Service
 public class TerminologyService {
@@ -32,6 +34,41 @@ public class TerminologyService {
     }
 
     public Terminology create(Terminology terminology) {
+        validateAndNormalize(terminology);
+        return terminologyRepository.save(terminology);
+    }
+
+    public Terminology update(Long id, TerminologyUpdateRequest request) {
+        Terminology existing = terminologyRepository.findById(id)
+                .orElseThrow(() -> new NoSuchElementException("Terminology entry not found."));
+
+        Terminology updatedValues = new Terminology();
+        updatedValues.setScope(request.scope());
+        updatedValues.setLanguage(request.language());
+        updatedValues.setNovelId(request.novelId());
+        updatedValues.setSourceTerm(request.sourceTerm());
+        updatedValues.setTranslatedTerm(request.translatedTerm());
+        updatedValues.setType(request.type());
+        updatedValues.setNameStyle(request.nameStyle());
+        updatedValues.setGender(request.gender());
+        updatedValues.setNotes(request.notes());
+        updatedValues.setEnabled(request.enabled());
+        validateAndNormalize(updatedValues);
+
+        existing.setScope(updatedValues.getScope());
+        existing.setLanguage(updatedValues.getLanguage());
+        existing.setNovelId(updatedValues.getNovelId());
+        existing.setSourceTerm(updatedValues.getSourceTerm());
+        existing.setTranslatedTerm(updatedValues.getTranslatedTerm());
+        existing.setType(updatedValues.getType());
+        existing.setNameStyle(updatedValues.getNameStyle());
+        existing.setGender(updatedValues.getGender());
+        existing.setNotes(updatedValues.getNotes());
+        existing.setEnabled(updatedValues.isEnabled());
+        return terminologyRepository.save(existing);
+    }
+
+    private void validateAndNormalize(Terminology terminology) {
         if (terminology.getScope() == null) {
             throw new IllegalArgumentException("Scope is required.");
         }
@@ -71,6 +108,5 @@ public class TerminologyService {
             terminology.setNotes(terminology.getNotes().trim());
         }
 
-        return terminologyRepository.save(terminology);
     }
 }

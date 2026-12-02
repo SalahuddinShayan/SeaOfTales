@@ -1,5 +1,6 @@
 package com.seaoftales.content.entity;
 
+import com.seaoftales.content.enums.ChapterOrigin;
 import jakarta.persistence.*;
 import org.hibernate.annotations.CreationTimestamp;
 
@@ -25,6 +26,10 @@ public class ChapterSource {
 
     @Column(name = "translation_instructions", length = 4000)
     private String translationInstructions;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 30)
+    private ChapterOrigin origin = ChapterOrigin.LEGACY_UNKNOWN;
 
     @CreationTimestamp
     @Column(nullable = false, updatable = false)
@@ -67,6 +72,14 @@ public class ChapterSource {
 
     public void setTranslationInstructions(String translationInstructions) {
         this.translationInstructions = translationInstructions;
+    }
+
+    public ChapterOrigin getOrigin() {
+        return origin;
+    }
+
+    public void setOrigin(ChapterOrigin origin) {
+        this.origin = origin;
     }
 
     public Instant getCreatedAt() {

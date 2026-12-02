@@ -8,6 +8,8 @@ import org.springframework.data.repository.Repository;
 import org.springframework.data.repository.query.Param;
 
 import java.util.Optional;
+import java.util.Collection;
+import java.util.List;
 
 /** Append-only repository surface: no update or delete methods are exposed. */
 public interface WalletLedgerRepository extends Repository<WalletLedgerEntry, Long> {
@@ -16,6 +18,10 @@ public interface WalletLedgerRepository extends Repository<WalletLedgerEntry, Lo
     WalletLedgerEntry saveAndFlush(WalletLedgerEntry entry);
 
     Optional<WalletLedgerEntry> findByIdempotencyKey(String idempotencyKey);
+
+    List<WalletLedgerEntry> findByIdIn(Collection<Long> ids);
+
+    Page<WalletLedgerEntry> findAll(Pageable pageable);
 
     Page<WalletLedgerEntry> findByWalletIdOrderByCreatedAtDescIdDesc(Long walletId, Pageable pageable);
 

@@ -4,6 +4,7 @@ import com.seaoftales.content.entity.Chapter;
 import com.seaoftales.content.entity.ChapterSource;
 import com.seaoftales.content.entity.Novel;
 import com.seaoftales.content.enums.ChapterState;
+import com.seaoftales.content.enums.ChapterOrigin;
 import com.seaoftales.content.enums.Language;
 import com.seaoftales.content.enums.NovelStatus;
 import com.seaoftales.content.repository.ChapterRepository;
@@ -33,6 +34,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -68,7 +70,7 @@ class AuthorPortalIntegrationTest {
                 .andExpect(jsonPath("$[0].id").value(ownedNovel.getId()))
                 .andExpect(jsonPath("$[?(@.id == " + otherNovel.getId() + ")]").isEmpty());
 
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId())
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf())
                         .with(user(authorUsername).roles("AUTHOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
@@ -83,6 +85,7 @@ class AuthorPortalIntegrationTest {
         Chapter submitted = chapters.findByNovelIdOrderByChapterNumberAsc(ownedNovel.getId()).getFirst();
         ChapterSource source = sources.findByChapterId(submitted.getId()).orElseThrow();
         org.junit.jupiter.api.Assertions.assertEquals(ChapterState.UPLOADED, submitted.getState());
+        org.junit.jupiter.api.Assertions.assertEquals(ChapterOrigin.AUTHOR_SUBMISSION, source.getOrigin());
         org.junit.jupiter.api.Assertions.assertEquals("Keep the narrator formal.", source.getTranslationInstructions());
         org.junit.jupiter.api.Assertions.assertEquals("Already published source text", source.getContent());
 
@@ -94,12 +97,37 @@ class AuthorPortalIntegrationTest {
     }
 
     @Test
+    void administratorCanCreateChapterWithAdminOriginAndContinueSharedWorkflow() throws Exception {
+        mvc.perform(post("/api/chapters").with(csrf()).with(user("portal_admin").roles("ADMIN"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"novelId":%d,"chapterNumber":"7","title":"Admin source","content":"Admin source text"}
+                                """.formatted(otherNovel.getId())))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.state").value("UPLOADED"));
+
+        Chapter created = chapters.findByNovelIdOrderByChapterNumberAsc(otherNovel.getId()).getFirst();
+        ChapterSource source = sources.findByChapterId(created.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(ChapterState.UPLOADED, created.getState());
+        org.junit.jupiter.api.Assertions.assertEquals(ChapterOrigin.ADMIN_CREATED, source.getOrigin());
+
+        mvc.perform(get("/api/novels/{novelId}/chapters", otherNovel.getId())
+                        .with(user("portal_admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].origin").value("ADMIN_CREATED"));
+        mvc.perform(post("/api/chapters/{chapterId}/prompt", created.getId()).with(csrf())
+                        .with(user("portal_admin").roles("ADMIN")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value("UPLOADED"));
+    }
+
+    @Test
     void authorCannotReadOrSubmitAgainstAnotherAuthorsNovel() throws Exception {
         mvc.perform(get("/api/author/novels/{novelId}/chapters", otherNovel.getId())
                         .with(user(authorUsername).roles("AUTHOR")))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", otherNovel.getId())
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", otherNovel.getId()).with(csrf())
                         .with(user(authorUsername).roles("AUTHOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chapterNumber\":\"1\",\"title\":\"Title\",\"content\":\"Source\"}"))
@@ -111,19 +139,19 @@ class AuthorPortalIntegrationTest {
     void duplicateChapterNumberAndInvalidSubmissionAreRejected() throws Exception {
         String body = "{\"chapterNumber\":\"1\",\"title\":\"Title\",\"content\":\"Source\"}";
         var author = user(authorUsername).roles("AUTHOR");
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(author)
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.chapterNumber").value("1"))
                 .andExpect(jsonPath("$.editorialState").value("UPLOADED"));
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(author)
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
                         .contentType(MediaType.APPLICATION_JSON).content(body))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("duplicate_chapter"));
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(author)
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chapterNumber\":\"01\",\"title\":\"Title\",\"content\":\"Source\"}"))
                 .andExpect(status().isConflict()).andExpect(jsonPath("$.code").value("duplicate_chapter"));
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(author)
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chapterNumber\":\"2\",\"title\":\"  \",\"content\":\"Source\"}"))
                 .andExpect(status().isBadRequest());
@@ -142,15 +170,52 @@ class AuthorPortalIntegrationTest {
                 "{\"chapterNumber\":\"-1\",\"title\":\"Title\",\"content\":\"Source\"}",
                 "{\"chapterNumber\":\"0\",\"title\":\"Title\",\"content\":\"Source\"}",
                 "{\"chapterNumber\":\"1.5\",\"title\":\"Title\",\"content\":\"Source\"}",
+                "{\"chapterNumber\":\"chapter one\",\"title\":\"Title\",\"content\":\"Source\"}",
         };
 
         for (String body : invalidBodies) {
-            mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(author)
+            mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
                             .contentType(MediaType.APPLICATION_JSON).content(body))
                     .andExpect(status().isBadRequest())
                     .andExpect(jsonPath("$.code").value("invalid_submission"))
-                    .andExpect(jsonPath("$.message").value("챕터 번호는 1 이상의 정수여야 합니다."));
+                    .andExpect(jsonPath("$.field" ).value("chapterNumber"))
+                    .andExpect(jsonPath("$.reason").value("format"));
         }
+
+        org.junit.jupiter.api.Assertions.assertEquals(chaptersBefore, chapters.count());
+        org.junit.jupiter.api.Assertions.assertEquals(sourcesBefore, sources.count());
+    }
+
+    @Test
+    void missingRequiredFieldsReturnFieldSpecificErrorsWithoutPersisting() throws Exception {
+        long chaptersBefore = chapters.count();
+        long sourcesBefore = sources.count();
+        var author = user(authorUsername).roles("AUTHOR");
+
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"title\":\"Title\",\"content\":\"Source\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("chapterNumber"))
+                .andExpect(jsonPath("$.reason").value("required"));
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chapterNumber\":\"  \",\"title\":\"Title\",\"content\":\"Source\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("chapterNumber"))
+                .andExpect(jsonPath("$.reason").value("required"));
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chapterNumber\":\"1\",\"content\":\"Source\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("title"))
+                .andExpect(jsonPath("$.reason").value("required"));
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf()).with(author)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chapterNumber\":\"1\",\"title\":\"Title\"}"))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.field").value("content"))
+                .andExpect(jsonPath("$.reason").value("required"));
 
         org.junit.jupiter.api.Assertions.assertEquals(chaptersBefore, chapters.count());
         org.junit.jupiter.api.Assertions.assertEquals(sourcesBefore, sources.count());
@@ -159,14 +224,31 @@ class AuthorPortalIntegrationTest {
     @Test
     void originalContentOverOneHundredThousandCharactersIsRejected() throws Exception {
         String oversized = "x".repeat(100_001);
-        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId())
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf())
                         .with(user(authorUsername).roles("AUTHOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"chapterNumber\":\"1\",\"title\":\"Title\",\"content\":\"" + oversized + "\"}"))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_submission"))
+                .andExpect(jsonPath("$.field").value("content"))
+                .andExpect(jsonPath("$.reason").value("too_long"))
                 .andExpect(jsonPath("$.message").value("Original chapter content must be 100,000 characters or fewer."));
         org.junit.jupiter.api.Assertions.assertTrue(chapters.findByNovelIdOrderByChapterNumberAsc(ownedNovel.getId()).isEmpty());
+    }
+
+    @Test
+    void exactlyOneHundredThousandCharactersAndMissingOptionalInstructionsAreAccepted() throws Exception {
+        String content = "x".repeat(100_000);
+        mvc.perform(post("/api/author/novels/{novelId}/chapters", ownedNovel.getId()).with(csrf())
+                        .with(user(authorUsername).roles("AUTHOR"))
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"chapterNumber\":\"1\",\"title\":\"Title\",\"content\":\"" + content + "\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.chapterNumber").value("1"));
+        Chapter submitted = chapters.findByNovelIdOrderByChapterNumberAsc(ownedNovel.getId()).getFirst();
+        ChapterSource source = sources.findByChapterId(submitted.getId()).orElseThrow();
+        org.junit.jupiter.api.Assertions.assertEquals(100_000, source.getContent().length());
+        org.junit.jupiter.api.Assertions.assertNull(source.getTranslationInstructions());
     }
 
     @Test
@@ -179,7 +261,7 @@ class AuthorPortalIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.preferredLanguage").value("KOREAN"));
 
-        mvc.perform(patch("/api/editor/chapters/1/access-state")
+        mvc.perform(patch("/api/editor/chapters/1/access-state").with(csrf())
                         .with(user(authorUsername).roles("AUTHOR"))
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"accessState\":\"RELEASED\",\"expectedUpdatedAt\":\"2026-01-01T00:00:00Z\"}"))

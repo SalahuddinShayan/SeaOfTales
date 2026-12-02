@@ -23,6 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest(properties = {
         "spring.profiles.active=prod",
@@ -48,7 +49,7 @@ class AdminWalletCreditProductionAccessTest {
         User target = save("credit_target_prod_" + suffix.substring(0, 10), UserRole.READER, suffix + "t");
         String key = "admin-prod-" + suffix;
 
-        mvc.perform(post("/api/admin/wallet-credits/users/{id}", target.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{id}", target.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content("{\"amount\":12,\"idempotencyKey\":\"" + key

@@ -619,6 +619,19 @@ Phase 4 may continue expanding translation automation and improving AI-assisted 
 
 This distinction should be preserved when interpreting the roadmap.
 
+## DEC-038: Preserve Comment Reports When Comments Are Deleted
+
+**Status:** Accepted
+
+Deleting a comment or its reply thread removes the comment records and associated
+votes, but retains CommentReport records and their status and resolution data.
+Admin report details must remain available after deletion and must clearly mark
+the original comment context as unavailable. The report's stored comment ID is
+retained; the original comment text and author are not reconstructed.
+
+This preserves moderation records without introducing soft deletion or a schema
+change.
+
 ---
 
 # 8. Open and Deferred Decisions

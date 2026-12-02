@@ -3,15 +3,20 @@ package com.seaoftales.identity.repository;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import com.seaoftales.identity.entity.User;
+import com.seaoftales.identity.enums.UserRole;
 import jakarta.persistence.LockModeType;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import java.util.Optional;
 
 public interface UserRepository extends JpaRepository <User, Long> {
-    java.util.Optional<User> findByUsername(String username);
+    Optional<User> findByUsername(String username);
+    Optional<User> findByUsernameIgnoreCase(String username);
+    java.util.List<User> findAllByRoleOrderByUsernameAsc(UserRole role);
+    Page<User> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
     User findByEmail(String email);
     Boolean existsByUsername(String username);
     Boolean existsByEmail(String email);

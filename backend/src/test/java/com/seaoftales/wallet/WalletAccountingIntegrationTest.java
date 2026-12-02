@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:wallet_accounting_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
@@ -86,20 +87,21 @@ class WalletAccountingIntegrationTest {
     @Test
     void creditDebitRetriesAndLedgerNetRemainConsistent() {
         User admin = createUser(UserRole.ADMIN);
+        User recipient = createUser(UserRole.READER);
         String creditKey = "provision-" + UUID.randomUUID();
         WalletDtos.AdministrativeCreditRequest request = creditRequest(50, creditKey,
                 WalletCreditReason.INTERNAL_TESTING, "Test wallet setup");
-        WalletDtos.OperationReceipt credit = credits.credit(admin.getId(), admin.getUsername(), request);
-        WalletDtos.OperationReceipt retriedCredit = credits.credit(admin.getId(), admin.getUsername(), request);
-        WalletDtos.OperationReceipt debit = walletService.debit(admin.getId(), 12, "debit-" + UUID.randomUUID());
-        WalletDtos.OperationReceipt retriedDebit = walletService.debit(admin.getId(), 12,
+        WalletDtos.OperationReceipt credit = credits.credit(recipient.getId(), admin.getUsername(), request);
+        WalletDtos.OperationReceipt retriedCredit = credits.credit(recipient.getId(), admin.getUsername(), request);
+        WalletDtos.OperationReceipt debit = walletService.debit(recipient.getId(), 12, "debit-" + UUID.randomUUID());
+        WalletDtos.OperationReceipt retriedDebit = walletService.debit(recipient.getId(), 12,
                 findKeyForEntry(debit.ledgerEntryId()));
 
         assertEquals(credit.ledgerEntryId(), retriedCredit.ledgerEntryId());
         assertEquals(debit.ledgerEntryId(), retriedDebit.ledgerEntryId());
         assertEquals(50L, retriedCredit.resultingBalance());
         assertEquals(38L, retriedDebit.resultingBalance());
-        var wallet = wallets.findByUserIdAndCurrencyId(admin.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
+        var wallet = wallets.findByUserIdAndCurrencyId(recipient.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
         assertEquals(38L, wallet.getBalance());
         assertEquals(wallet.getBalance(), ledger.sumAmountByWalletId(wallet.getId()));
         assertEquals(2L, ledger.countByWalletId(wallet.getId()));
@@ -118,15 +120,16 @@ class WalletAccountingIntegrationTest {
     @Test
     void insufficientAndInvalidAmountsDoNotChangeBalanceOrLedger() {
         User admin = createUser(UserRole.ADMIN);
-        WalletDtos.OperationReceipt credit = credits.credit(admin.getId(), admin.getUsername(),
+        User recipient = createUser(UserRole.READER);
+        WalletDtos.OperationReceipt credit = credits.credit(recipient.getId(), admin.getUsername(),
                 creditRequest(10, "seed-" + UUID.randomUUID(), WalletCreditReason.INTERNAL_TESTING, null));
-        var wallet = wallets.findByUserIdAndCurrencyId(admin.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
+        var wallet = wallets.findByUserIdAndCurrencyId(recipient.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
 
         WalletException insufficient = assertThrows(WalletException.class,
-                () -> walletService.debit(admin.getId(), 11, "too-much-" + UUID.randomUUID()));
+                () -> walletService.debit(recipient.getId(), 11, "too-much-" + UUID.randomUUID()));
         assertEquals("insufficient_balance", insufficient.getCode());
-        assertThrows(WalletException.class, () -> walletService.debit(admin.getId(), 0, "zero-debit"));
-        assertThrows(WalletException.class, () -> credits.credit(admin.getId(), admin.getUsername(),
+        assertThrows(WalletException.class, () -> walletService.debit(recipient.getId(), 0, "zero-debit"));
+        assertThrows(WalletException.class, () -> credits.credit(recipient.getId(), admin.getUsername(),
                 creditRequest(-1, "negative-credit", WalletCreditReason.INTERNAL_TESTING, null)));
         assertEquals(10L, wallets.findById(wallet.getId()).orElseThrow().getBalance());
         assertEquals(1L, ledger.countByWalletId(wallet.getId()));
@@ -137,37 +140,39 @@ class WalletAccountingIntegrationTest {
     void idempotencyKeyCannotBeReusedForDifferentParameters() {
         User admin = createUser(UserRole.ADMIN);
         User otherAdmin = createUser(UserRole.ADMIN);
+        User recipient = createUser(UserRole.READER);
         String key = "event-" + UUID.randomUUID();
-        credits.credit(admin.getId(), admin.getUsername(),
+        credits.credit(recipient.getId(), admin.getUsername(),
                 creditRequest(7, key, WalletCreditReason.PROMOTIONAL_EVENT, "Community event"));
 
         WalletException conflict = assertThrows(WalletException.class,
-                () -> credits.credit(admin.getId(), admin.getUsername(),
+                () -> credits.credit(recipient.getId(), admin.getUsername(),
                         creditRequest(8, key, WalletCreditReason.PROMOTIONAL_EVENT, "Community event")));
         assertEquals("idempotency_conflict", conflict.getCode());
-        assertThrows(WalletException.class, () -> walletService.debit(admin.getId(), 7, key));
+        assertThrows(WalletException.class, () -> walletService.debit(recipient.getId(), 7, key));
         assertThrows(WalletException.class, () -> credits.credit(otherAdmin.getId(), admin.getUsername(),
                 creditRequest(7, key, WalletCreditReason.PROMOTIONAL_EVENT, "Community event")));
-        assertThrows(WalletException.class, () -> credits.credit(admin.getId(), otherAdmin.getUsername(),
+        assertThrows(WalletException.class, () -> credits.credit(recipient.getId(), otherAdmin.getUsername(),
                 creditRequest(7, key, WalletCreditReason.PROMOTIONAL_EVENT, "Community event")));
-        assertThrows(WalletException.class, () -> credits.credit(admin.getId(), admin.getUsername(),
+        assertThrows(WalletException.class, () -> credits.credit(recipient.getId(), admin.getUsername(),
                 creditRequest(7, key, WalletCreditReason.SUPPORT_ADJUSTMENT, "Community event")));
-        assertEquals(7L, wallets.findByUserIdAndCurrencyId(admin.getId(), CurrencyId.PLATFORM_CREDIT)
+        assertEquals(7L, wallets.findByUserIdAndCurrencyId(recipient.getId(), CurrencyId.PLATFORM_CREDIT)
                 .orElseThrow().getBalance());
         assertTrue(wallets.findByUserIdAndCurrencyId(otherAdmin.getId(), CurrencyId.PLATFORM_CREDIT).isEmpty());
         assertEquals(1L, ledger.countByWalletId(wallets.findByUserIdAndCurrencyId(
-                admin.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow().getId()));
+                recipient.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow().getId()));
     }
 
     @Test
     void balanceOverflowIsRejectedWithoutAppendingAnotherEntry() {
         User admin = createUser(UserRole.ADMIN);
-        credits.credit(admin.getId(), admin.getUsername(), creditRequest(Long.MAX_VALUE,
+        User recipient = createUser(UserRole.READER);
+        credits.credit(recipient.getId(), admin.getUsername(), creditRequest(Long.MAX_VALUE,
                 "max-credit-" + UUID.randomUUID(), WalletCreditReason.INTERNAL_TESTING, null));
 
-        assertThrows(WalletException.class, () -> credits.credit(admin.getId(), admin.getUsername(),
+        assertThrows(WalletException.class, () -> credits.credit(recipient.getId(), admin.getUsername(),
                 creditRequest(1, "overflow-" + UUID.randomUUID(), WalletCreditReason.INTERNAL_TESTING, null)));
-        var wallet = wallets.findByUserIdAndCurrencyId(admin.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
+        var wallet = wallets.findByUserIdAndCurrencyId(recipient.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
         assertEquals(Long.MAX_VALUE, wallet.getBalance());
         assertEquals(1L, ledger.countByWalletId(wallet.getId()));
     }
@@ -175,22 +180,23 @@ class WalletAccountingIntegrationTest {
     @Test
     void databaseConstraintsEnforceUniqueWalletsNonnegativeBalancesAndUniqueLedgerKeys() {
         User admin = createUser(UserRole.ADMIN);
-        credits.credit(admin.getId(), admin.getUsername(), creditRequest(4,
+        User recipient = createUser(UserRole.READER);
+        credits.credit(recipient.getId(), admin.getUsername(), creditRequest(4,
                 "constraint-" + UUID.randomUUID(), WalletCreditReason.INTERNAL_TESTING, null));
-        WalletAccount wallet = wallets.findByUserIdAndCurrencyId(admin.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
+        WalletAccount wallet = wallets.findByUserIdAndCurrencyId(recipient.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
 
         assertThrows(DataIntegrityViolationException.class,
-                () -> wallets.saveAndFlush(new WalletAccount(admin.getId(), CurrencyId.PLATFORM_CREDIT)));
+                () -> wallets.saveAndFlush(new WalletAccount(recipient.getId(), CurrencyId.PLATFORM_CREDIT)));
         assertThrows(DataIntegrityViolationException.class,
                 () -> jdbc.update("UPDATE wallet_accounts SET balance = -1 WHERE id = ?", wallet.getId()));
 
         WalletLedgerEntry existing = ledger.findByIdempotencyKey(jdbc.queryForObject(
-                "SELECT idempotency_key FROM wallet_ledger_entries WHERE user_id = ?", String.class, admin.getId())).orElseThrow();
+                "SELECT idempotency_key FROM wallet_ledger_entries WHERE user_id = ?", String.class, recipient.getId())).orElseThrow();
         WalletLedgerEntry duplicate = new WalletLedgerEntry(existing.getWalletId(), existing.getUserId(),
                 existing.getCurrencyId(), existing.getAmount(), existing.getBalanceAfter(),
                 existing.getTransactionType(), existing.getIdempotencyKey(), existing.getActorUserId());
         assertThrows(DataIntegrityViolationException.class, () -> ledger.saveAndFlush(duplicate));
-        WalletLedgerEntry invalidZero = new WalletLedgerEntry(wallet.getId(), admin.getId(), CurrencyId.PLATFORM_CREDIT,
+        WalletLedgerEntry invalidZero = new WalletLedgerEntry(wallet.getId(), recipient.getId(), CurrencyId.PLATFORM_CREDIT,
                 0, wallet.getBalance(), WalletTransactionType.ADMINISTRATIVE_CREDIT,
                 "zero-ledger-" + UUID.randomUUID(), admin.getId());
         assertThrows(DataIntegrityViolationException.class, () -> ledger.saveAndFlush(invalidZero));
@@ -199,9 +205,10 @@ class WalletAccountingIntegrationTest {
 
     @Test
     void authenticatedUsersCanOnlyReadTheirOwnWalletAndNoPublicMutationRouteExists() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
         User first = createUser(UserRole.READER);
         User second = createUser(UserRole.READER);
-        credits.credit(first.getId(), first.getUsername(), creditRequest(9,
+        credits.credit(first.getId(), admin.getUsername(), creditRequest(9,
                 "private-" + UUID.randomUUID(), WalletCreditReason.SUPPORT_ADJUSTMENT, "Balance correction"));
 
         mvc.perform(get("/api/wallet").with(user(first.getUsername()).roles("READER")))
@@ -216,23 +223,24 @@ class WalletAccountingIntegrationTest {
         mvc.perform(get("/api/wallet")).andExpect(status().isForbidden());
         mvc.perform(get("/api/wallet/" + first.getId()).with(user(second.getUsername()).roles("READER")))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/admin/wallet-credits/users/{id}", first.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{id}", first.getId()).with(csrf())
                         .with(user(first.getUsername()).roles("READER"))
                         .contentType("application/json").content("{\"amount\":100,\"idempotencyKey\":\"x\",\"reason\":\"OTHER\",\"note\":\"Testing balance credit\"}"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/wallet/credit").with(user(first.getUsername()).roles("READER"))
+        mvc.perform(post("/api/wallet/credit").with(csrf()).with(user(first.getUsername()).roles("READER"))
                         .contentType("application/json").content("{\"amount\":100}"))
                 .andExpect(status().isNotFound());
-        mvc.perform(post("/api/admin/wallet-credits/users/{id}", first.getId())
-                        .with(user(first.getUsername()).roles("ADMIN"))
+        mvc.perform(post("/api/admin/wallet-credits/users/{id}", first.getId()).with(csrf())
+                        .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json").content("{\"amount\":100,\"idempotencyKey\":\"x\",\"reason\":\"OTHER\",\"note\":\"Testing balance credit\"}"))
                 .andExpect(status().isOk());
     }
 
     @Test
     void concurrentInitializationAndDebitsCannotDuplicateOrOverspend() throws Exception {
+        User admin = createUser(UserRole.ADMIN);
         User reader = createUser(UserRole.READER);
-        credits.credit(reader.getId(), reader.getUsername(), creditRequest(10,
+        credits.credit(reader.getId(), admin.getUsername(), creditRequest(10,
                 "seed-" + UUID.randomUUID(), WalletCreditReason.INTERNAL_TESTING, null));
 
         List<WalletDtos.WalletView> initialized = concurrently(8,
@@ -263,13 +271,14 @@ class WalletAccountingIntegrationTest {
     @Test
     void concurrentSameKeyProvisioningReturnsOneStableLedgerResult() throws Exception {
         User admin = createUser(UserRole.ADMIN);
+        User recipient = createUser(UserRole.READER);
         String key = "concurrent-" + UUID.randomUUID();
         List<WalletDtos.OperationReceipt> results = concurrently(8,
-                () -> credits.credit(admin.getId(), admin.getUsername(),
+                () -> credits.credit(recipient.getId(), admin.getUsername(),
                         creditRequest(5, key, WalletCreditReason.INTERNAL_TESTING, null)));
 
         assertEquals(1, results.stream().map(WalletDtos.OperationReceipt::ledgerEntryId).distinct().count());
-        var wallet = wallets.findByUserIdAndCurrencyId(admin.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
+        var wallet = wallets.findByUserIdAndCurrencyId(recipient.getId(), CurrencyId.PLATFORM_CREDIT).orElseThrow();
         assertEquals(5L, wallet.getBalance());
         assertEquals(1L, ledger.countByWalletId(wallet.getId()));
         assertEquals(5L, ledger.sumAmountByWalletId(wallet.getId()));

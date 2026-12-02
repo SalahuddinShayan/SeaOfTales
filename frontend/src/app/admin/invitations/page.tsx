@@ -1,9 +1,31 @@
 "use client";
+import { apiFetch as fetch } from "@/lib/api-fetch.mjs";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import AuthGate from "@/components/auth/AuthGate";
 import LanguageSelector, { type AppLanguage } from "@/components/auth/LanguageSelector";
+import { listInvitationHistory, type InvitationHistoryPage, type InvitationHistoryStatus } from "@/components/admin/invitations-api";
+
+const HISTORY_PAGE_SIZE = 10;
+
+function dateLabel(value: string | null) {
+  if (!value) return "Not recorded";
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? "Not recorded" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
+}
+
+function statusLabel(status: InvitationHistoryStatus) {
+  if (status === "USED") return "Used";
+  if (status === "EXPIRED") return "Expired";
+  return "Available / Pending";
+}
+
+function canResend(invitation: GeneratedInvitation) {
+  const expiresAt = Date.parse(invitation.expiresAt);
+  return Boolean(invitation.recipientEmail?.trim()) && !invitation.used &&
+    Number.isFinite(expiresAt) && expiresAt > Date.now();
+}
 
 type InvitationType = "AUTHOR" | "EDITOR";
 type PreferredLanguage = AppLanguage;
@@ -35,6 +57,24 @@ function InvitationsDashboard() {
   const [authorEmail, setAuthorEmail] = useState("");
   const [emailValidation, setEmailValidation] = useState("");
   const [preferredLanguage, setPreferredLanguage] = useState<PreferredLanguage | "">("");
+  const [history, setHistory] = useState<InvitationHistoryPage | null>(null);
+  const [historyPage, setHistoryPage] = useState(0);
+  const [historyLoading, setHistoryLoading] = useState(true);
+  const [historyError, setHistoryError] = useState("");
+  const [historyReload, setHistoryReload] = useState(0);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    listInvitationHistory(historyPage, HISTORY_PAGE_SIZE, controller.signal)
+      .then(setHistory)
+      .catch((reason: unknown) => {
+        if (!controller.signal.aborted) {
+          setHistoryError(reason instanceof Error ? reason.message : "Invitation history could not be loaded.");
+        }
+      })
+      .finally(() => { if (!controller.signal.aborted) setHistoryLoading(false); });
+    return () => controller.abort();
+  }, [historyPage, historyReload]);
 
   async function generate(type: InvitationType) {
     if (type === "EDITOR") return;
@@ -79,6 +119,10 @@ function InvitationsDashboard() {
           preferredLanguage: data.preferredLanguage,
         },
       }));
+      setHistoryPage(0);
+      setHistoryLoading(true);
+      setHistoryError("");
+      setHistoryReload((value) => value + 1);
     } catch (generationError) {
       setError(
         generationError instanceof Error
@@ -92,7 +136,7 @@ function InvitationsDashboard() {
 
   async function resendAuthor() {
     const invitation = invitations.AUTHOR;
-    if (!invitation) return;
+    if (!invitation || !canResend(invitation)) return;
     setBusy("AUTHOR");
     setError("");
     try {
@@ -189,7 +233,7 @@ function InvitationsDashboard() {
             <p className="text-white/70">
               Status: {invitation.used ? "Used" : "Unused"}
             </p>
-            {type === "AUTHOR" && <><p className="text-white/70">Preferred language: {invitation.preferredLanguage === "KOREAN" ? "Korean" : invitation.preferredLanguage === "JAPANESE" ? "Japanese" : "English"}</p><p className={invitation.emailSent ? "text-emerald-200" : "text-amber-200"} role="status">{invitation.emailSent ? `Invitation email sent to ${invitation.recipientEmail}.` : `Invitation created, but email delivery failed for ${invitation.recipientEmail}.`}</p>{!invitation.emailSent && <button type="button" disabled={busy !== null || invitation.used} onClick={() => void resendAuthor()} className="rounded-full border border-white/30 px-4 py-2 text-sm text-white transition hover:bg-white/10 disabled:opacity-60">{busy === "AUTHOR" ? "Sending..." : "Resend invitation email"}</button>}</>}
+            {type === "AUTHOR" && <><p className="text-white/70">Preferred language: {invitation.preferredLanguage === "KOREAN" ? "Korean" : invitation.preferredLanguage === "JAPANESE" ? "Japanese" : "English"}</p><p className={invitation.emailSent ? "text-emerald-200" : "text-amber-200"} role="status">{invitation.emailSent ? `Invitation email sent to ${invitation.recipientEmail}.` : `Invitation created, but email delivery failed for ${invitation.recipientEmail}.`}</p>{!invitation.emailSent && <button type="button" disabled={busy !== null || !canResend(invitation)} onClick={() => void resendAuthor()} className="rounded-full border border-white/30 px-4 py-2 text-sm text-white transition hover:bg-white/10 disabled:opacity-60">{busy === "AUTHOR" ? "Sending..." : "Resend invitation email"}</button>}</>}
             <button
               type="button"
               disabled={invitation.validation === "checking"}
@@ -258,6 +302,41 @@ function InvitationsDashboard() {
           {renderInvitation("AUTHOR", "Author Invitation")}
           {renderInvitation("EDITOR", "Editor Invitation")}
         </div>
+        <section className="mt-10 rounded-2xl border border-white/15 bg-black/20 p-4 sm:p-6" aria-label="Invitation history">
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-xl font-semibold">Invitation history</h2>
+              <p className="mt-1 text-sm text-white/65">Historical delivery status is not recorded. The registration note reflects a currently associated unconsumed registration only.</p>
+            </div>
+            <button type="button" onClick={() => { setHistoryLoading(true); setHistoryError(""); setHistoryReload((value) => value + 1); }} className="rounded-full border border-white/25 px-4 py-2 text-sm text-white/85 hover:bg-white/10">Refresh history</button>
+          </div>
+          {historyLoading && <p className="mt-5 text-sm text-white/70" role="status">Loading invitation history…</p>}
+          {!historyLoading && historyError && <div className="mt-5 rounded-lg border border-red-200/25 bg-red-950/30 p-4" role="alert"><p className="text-sm text-red-100">{historyError}</p><button type="button" onClick={() => { setHistoryLoading(true); setHistoryError(""); setHistoryReload((value) => value + 1); }} className="mt-3 text-sm underline">Try again</button></div>}
+          {!historyLoading && !historyError && history?.content.length === 0 && <p className="mt-5 text-sm text-white/70">No invitations have been recorded.</p>}
+          {!historyLoading && !historyError && history && history.content.length > 0 && <>
+            <ul className="mt-5 divide-y divide-white/10">
+              {history.content.map((item) => (
+                <li key={item.id} className="grid gap-x-6 gap-y-3 py-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div><p className="text-xs uppercase tracking-wide text-white/50">Recipient</p><p className="mt-1 break-all text-sm text-white/90">{item.recipientEmail ?? "No recipient email recorded"}</p></div>
+                  <div><p className="text-xs uppercase tracking-wide text-white/50">Type and language</p><p className="mt-1 text-sm text-white/90">{item.type} · {item.preferredLanguage ?? "Language not recorded"}</p></div>
+                  <div><p className="text-xs uppercase tracking-wide text-white/50">Status</p><p className="mt-1 text-sm text-white/90">{statusLabel(item.status)}</p></div>
+                  <div><p className="text-xs uppercase tracking-wide text-white/50">Created</p><p className="mt-1 text-sm text-white/90">{dateLabel(item.createdAt)}</p></div>
+                  <div><p className="text-xs uppercase tracking-wide text-white/50">Expires</p><p className="mt-1 text-sm text-white/90">{dateLabel(item.expiresAt)}</p></div>
+                  <div><p className="text-xs uppercase tracking-wide text-white/50">Redeemed</p><p className="mt-1 text-sm text-white/90">{dateLabel(item.usedAt)}</p></div>
+                  <p className="text-sm text-cyan-100/80 sm:col-span-2 lg:col-span-3">{item.registrationStarted ? "Registration started: an unconsumed pending registration currently references this invitation." : "No unconsumed pending registration currently references this invitation."}</p>
+                </li>
+              ))}
+            </ul>
+            <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4 text-sm text-white/65">
+              <span>{history.totalElements} {history.totalElements === 1 ? "invitation" : "invitations"}</span>
+              {history.totalPages > 1 && <nav aria-label="Invitation history pages" className="flex items-center gap-3">
+                <button type="button" disabled={historyPage === 0} onClick={() => { setHistoryLoading(true); setHistoryError(""); setHistoryPage((value) => value - 1); }} className="rounded-full border border-white/20 px-3 py-1.5 disabled:opacity-40">Previous</button>
+                <span>Page {history.page + 1} of {history.totalPages}</span>
+                <button type="button" disabled={historyPage + 1 >= history.totalPages} onClick={() => { setHistoryLoading(true); setHistoryError(""); setHistoryPage((value) => value + 1); }} className="rounded-full border border-white/20 px-3 py-1.5 disabled:opacity-40">Next</button>
+              </nav>}
+            </footer>
+          </>}
+        </section>
       </div>
     </main>
   );

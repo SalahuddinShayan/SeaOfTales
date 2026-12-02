@@ -34,7 +34,7 @@ function ChapterLink({ chapter }: Readonly<{ chapter: ChapterSummary }>) {
     >
       <span className="update-chapter__name">
         {chapter.accessState === "EARLY_ACCESS_PAYWALL" && <EarlyAccessLock />}
-        C{chapter.chapterNumber}: {readableTitle(chapter.title)}
+        <span className="update-chapter__text">C{chapter.chapterNumber}: {readableTitle(chapter.title)}</span>
         {chapter.accessState === "EARLY_ACCESS_PAYWALL" && chapter.price !== null && <SeashellAmount amount={chapter.price} />}
       </span>
       <time dateTime={chapter.updatedAt}>{relativeTime(chapter.updatedAt)}</time>

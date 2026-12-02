@@ -3,6 +3,7 @@ package com.seaoftales.content.controller;
 import com.seaoftales.content.dto.AuthorChapterSubmissionRequest;
 import com.seaoftales.content.service.DuplicateChapterException;
 import jakarta.validation.Valid;
+import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import com.seaoftales.content.service.AuthorPortalService;
@@ -75,10 +76,27 @@ public class AuthorPortalController {
 
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<?> invalidSubmission(MethodArgumentNotValidException exception) {
-        String message = exception.getBindingResult().getFieldErrors().stream()
-                .findFirst()
-                .map(error -> error.getDefaultMessage())
-                .orElse("The chapter submission is invalid.");
-        return ResponseEntity.badRequest().body(Map.of("code", "invalid_submission", "message", message));
+        FieldError fieldError = exception.getBindingResult().getFieldErrors().stream()
+                .findFirst().orElse(null);
+        if (fieldError == null) {
+            return ResponseEntity.badRequest().body(Map.of(
+                    "code", "invalid_submission", "message", "The chapter submission is invalid."));
+        }
+        return ResponseEntity.badRequest().body(Map.of(
+                "code", "invalid_submission",
+                "field", fieldError.getField(),
+                "reason", validationReason(fieldError),
+                "message", fieldError.getDefaultMessage() == null
+                        ? "The chapter submission is invalid."
+                        : fieldError.getDefaultMessage()));
+    }
+
+    private String validationReason(FieldError error) {
+        return switch (error.getCode() == null ? "" : error.getCode()) {
+            case "NotBlank", "NotNull" -> "required";
+            case "Size" -> "too_long";
+            case "Pattern" -> "format";
+            default -> "invalid";
+        };
     }
 }

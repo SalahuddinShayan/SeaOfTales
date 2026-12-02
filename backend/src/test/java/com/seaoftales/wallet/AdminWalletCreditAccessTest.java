@@ -25,6 +25,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest(properties = {
         "spring.profiles.active=dev",
@@ -50,12 +51,12 @@ class AdminWalletCreditAccessTest {
         User reader = saveUser("devreader_" + suffix.substring(0, 10), UserRole.READER, suffix + "r");
         String key = "dev-seed-" + suffix;
 
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", reader.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", reader.getId()).with(csrf())
                         .with(user(reader.getUsername()).roles("READER"))
                         .contentType("application/json")
                         .content(requestBody(10, key, "INTERNAL_TESTING", null)))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", reader.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", reader.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content(requestBody(10, key, "INTERNAL_TESTING", null)))
@@ -94,10 +95,10 @@ class AdminWalletCreditAccessTest {
         assertEquals(admin.getId(), entry.getActorUserId());
         assertEquals(WalletCreditReason.INTERNAL_TESTING, entry.getCreditReason());
 
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", reader.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", reader.getId()).with(csrf())
                         .contentType("application/json").content(requestBody(1, "anon", "OTHER", "Testing credit")))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", admin.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", admin.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content(requestBody(1, "self-credit-" + suffix, "INTERNAL_TESTING", null)))
@@ -115,30 +116,30 @@ class AdminWalletCreditAccessTest {
         User admin = saveUser("creditadmin_" + suffix.substring(0, 10), UserRole.ADMIN, suffix);
         User target = saveUser("credittarget_" + suffix.substring(0, 10), UserRole.READER, suffix + "r");
 
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json").content(requestBody(0, "zero-credit", "OTHER", "Valid explanation")))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json").content(requestBody(1, "missing-other-note", "OTHER", null)))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content("{\"amount\":1,\"idempotencyKey\":\"invalid-reason\",\"reason\":\"NOT_A_REASON\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content("{\"amount\":1,\"reason\":\"INTERNAL_TESTING\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId())
+        mvc.perform(post("/api/admin/wallet-credits/users/{userId}", target.getId()).with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content("{\"amount\":1,\"idempotencyKey\":\"missing-reason\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(post("/api/admin/wallet-credits/users/999999999")
+        mvc.perform(post("/api/admin/wallet-credits/users/999999999").with(csrf())
                         .with(user(admin.getUsername()).roles("ADMIN"))
                         .contentType("application/json")
                         .content(requestBody(1, "missing-user", "INTERNAL_TESTING", null)))

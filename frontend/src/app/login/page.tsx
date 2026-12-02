@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch as fetch } from "@/lib/api-fetch.mjs";
 
 import Link from "next/link";
 import { useState } from "react";

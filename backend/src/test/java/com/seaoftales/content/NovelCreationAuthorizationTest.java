@@ -25,6 +25,7 @@ import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -103,6 +104,7 @@ class NovelCreationAuthorizationTest {
 
     private org.springframework.test.web.servlet.request.MockMultipartHttpServletRequestBuilder createNovelRequest() {
         return multipart("/api/novels")
+                .with(csrf())
                 .file(new MockMultipartFile("coverImage", new byte[0]))
                 .param("title", "Test novel")
                 .param("authorUsername", "TestAuthor")

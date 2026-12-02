@@ -78,6 +78,7 @@ export default function AdminNovelsPage() {
                                     </div>
                                     <div className="flex flex-wrap gap-2 lg:justify-end">
                                         <Link href={`/admin/novels/${novel.id}/chapters`} className="rounded-full border border-white/25 px-3 py-2 text-sm text-white/90 transition hover:bg-white/15">Chapters</Link>
+                                        <Link href={`/admin/novels/${novel.id}/edit`} className="rounded-full border border-white/25 px-3 py-2 text-sm text-white/90 transition hover:bg-white/15">Edit</Link>
                                         <Link href={`/admin/novels/${novel.id}/terminology`} className="rounded-full border border-white/25 px-3 py-2 text-sm text-white/90 transition hover:bg-white/15">Terminology</Link>
                                         <Link href={`/admin/novels/${novel.id}/prompt-instructions`} className="rounded-full border border-white/25 px-3 py-2 text-sm text-white/90 transition hover:bg-white/15">Prompt Instructions</Link>
                                     </div>

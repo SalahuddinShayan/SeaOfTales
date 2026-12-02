@@ -442,6 +442,14 @@ The system should include:
 - Appropriate password and credential handling.
 - Protection against unauthorized data access.
 Existing Cloudflare SSL and Spring Security/CSRF experience should be considered, but production security must be reviewed against the final deployment architecture.
+
+The application uses session-based authentication. Production must explicitly
+activate the Spring `prod` profile; the repository's default profile is `dev`.
+The secure, `SameSite`, and forwarded-proxy behavior of the session cookie must
+be verified over the actual HTTPS deployment path. Local HTTP behavior and
+automated tests do not establish production cookie attributes or proxy
+security. These checks are Phase 3 deployment prerequisites and do not change
+the completed Phase 2 application security work.
 17. Backup and Disaster Recovery
 A backup system is planned.
 

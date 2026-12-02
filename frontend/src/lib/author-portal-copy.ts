@@ -28,6 +28,12 @@ export type AuthorPortalCopy = {
   submissionTitle: string;
   submissionIntro: string;
   fieldRequired: string;
+  required: string;
+  requiredNovel: string;
+  invalidNovelSelection: string;
+  requiredChapterNumber: string;
+  requiredOriginalTitle: string;
+  requiredSourceContent: string;
   invalidChapterNumber: string;
   positiveChapterNumber: string;
   invalidTitle: string;
@@ -60,6 +66,8 @@ const copy: Record<PreferredLanguage, AuthorPortalCopy> = {
     characterCount: "{count} characters", submit: "Submit chapter", submitting: "Submitting…",
     submissionTitle: "Submit a chapter", submissionIntro: "Submit an already-published original chapter for translation.",
     fieldRequired: "Complete all required fields.", invalidChapterNumber: "Chapter number must be 100 characters or fewer.",
+    required: "Required", requiredNovel: "Select an assigned novel.", invalidNovelSelection: "Select a novel assigned to your account.",
+    requiredChapterNumber: "Enter a chapter number.", requiredOriginalTitle: "Enter the original chapter title.", requiredSourceContent: "Enter the original chapter content.",
     positiveChapterNumber: "Chapter number must be a positive integer (1 or greater).",
     invalidTitle: "Title must be 255 characters or fewer.", invalidInstructions: "Instructions must be 4,000 characters or fewer.",
     invalidSourceContent: "Original chapter content must be 100,000 characters or fewer.",
@@ -98,6 +106,8 @@ const copy: Record<PreferredLanguage, AuthorPortalCopy> = {
       EDITED: "翻訳完了", EARLY_ACCESS_PAYWALL: "先行公開・有料", EARLY_ACCESS_AD_WALL: "先行公開・広告アクセス",
       RELEASED: "公開済み",
     }, locale: "ja",
+    required: "必須", requiredNovel: "担当作品を選択してください。", invalidNovelSelection: "担当作品から選択してください。",
+    requiredChapterNumber: "章番号を入力してください。", requiredOriginalTitle: "原文の章タイトルを入力してください。", requiredSourceContent: "原文の章本文を入力してください。",
     novelStatuses: { UPCOMING: "公開予定", ONGOING: "連載中", DROPPED: "打ち切り", HIATUS: "休載中", COMPLETED: "完結" },
     sourceLanguages: { ENGLISH: "英語", JAPANESE: "日本語", KOREAN: "韓国語" },
   },
@@ -124,6 +134,8 @@ const copy: Record<PreferredLanguage, AuthorPortalCopy> = {
       EDITED: "번역 완료", EARLY_ACCESS_PAYWALL: "얼리 액세스 · 유료", EARLY_ACCESS_AD_WALL: "얼리 액세스 · 광고 접근",
       RELEASED: "공개됨",
     }, locale: "ko",
+    required: "필수", requiredNovel: "배정된 작품을 선택해 주세요.", invalidNovelSelection: "계정에 배정된 작품을 선택해 주세요.",
+    requiredChapterNumber: "챕터 번호를 입력해 주세요.", requiredOriginalTitle: "원문 챕터 제목을 입력해 주세요.", requiredSourceContent: "원문 챕터 내용을 입력해 주세요.",
     novelStatuses: { UPCOMING: "연재 예정", ONGOING: "연재 중", DROPPED: "중단", HIATUS: "휴재 중", COMPLETED: "완결" },
     sourceLanguages: { ENGLISH: "영어", JAPANESE: "일본어", KOREAN: "한국어" },
   },
@@ -131,6 +143,74 @@ const copy: Record<PreferredLanguage, AuthorPortalCopy> = {
 
 export function authorPortalCopy(language: PreferredLanguage): AuthorPortalCopy {
   return copy[language] ?? copy.ENGLISH;
+}
+
+export type AuthorChapterSubmissionField =
+  | "novelId"
+  | "chapterNumber"
+  | "title"
+  | "content"
+  | "translationInstructions";
+
+export type AuthorChapterSubmissionValues = {
+  novelId: string;
+  chapterNumber: string;
+  title: string;
+  content: string;
+  translationInstructions: string;
+};
+
+export type AuthorChapterSubmissionErrors = Partial<Record<AuthorChapterSubmissionField, string>>;
+
+export function validateAuthorChapterSubmission(
+  values: AuthorChapterSubmissionValues,
+  language: PreferredLanguage,
+  sourceContentLimitExceeded = false,
+): AuthorChapterSubmissionErrors {
+  const copy = authorPortalCopy(language);
+  const errors: AuthorChapterSubmissionErrors = {};
+
+  if (!values.novelId.trim()) errors.novelId = copy.requiredNovel;
+
+  if (!values.chapterNumber.trim()) errors.chapterNumber = copy.requiredChapterNumber;
+  else if (values.chapterNumber.trim().length > 100) errors.chapterNumber = copy.invalidChapterNumber;
+  else if (!isValidPositiveChapterNumber(values.chapterNumber)) errors.chapterNumber = copy.positiveChapterNumber;
+
+  if (!values.title.trim()) errors.title = copy.requiredOriginalTitle;
+  else if (values.title.length > 255) errors.title = copy.invalidTitle;
+
+  if (!values.content.trim()) errors.content = copy.requiredSourceContent;
+  else if (sourceContentLimitExceeded || isAuthorChapterContentTooLong(values.content)) {
+    errors.content = copy.invalidSourceContent;
+  }
+
+  if (values.translationInstructions.length > 4000) {
+    errors.translationInstructions = copy.invalidInstructions;
+  }
+
+  return errors;
+}
+
+export function localizedAuthorChapterFieldError(
+  field: string,
+  reason: string,
+  language: PreferredLanguage,
+): string {
+  const copy = authorPortalCopy(language);
+  if (field === "novelId") return reason === "required" ? copy.requiredNovel : copy.invalidNovelSelection;
+  if (field === "chapterNumber") {
+    if (reason === "required") return copy.requiredChapterNumber;
+    if (reason === "too_long") return copy.invalidChapterNumber;
+    return copy.positiveChapterNumber;
+  }
+  if (field === "title") {
+    return reason === "required" ? copy.requiredOriginalTitle : copy.invalidTitle;
+  }
+  if (field === "content") {
+    return reason === "required" ? copy.requiredSourceContent : copy.invalidSourceContent;
+  }
+  if (field === "translationInstructions") return copy.invalidInstructions;
+  return copy.submissionError;
 }
 
 export function displayAuthorPortalNovelTitle(title: string): string {

@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from "../../lib/api-fetch.mjs";
 export type ReportStatus = "PENDING" | "DISMISSED" | "ACTIONED";
 export type ReportResolution = Exclude<ReportStatus, "PENDING">;
 
@@ -23,16 +24,17 @@ export type CommentReportPage = {
 export type CommentReportDetail = {
   id: number;
   commentId: number;
-  reporterUsername: string;
+  commentAvailable: boolean;
+  reporterUsername: string | null;
   category: CommentReport["category"];
   status: ReportStatus;
   createdAt: string;
   resolvedAt: string | null;
   resolverUsername: string | null;
-  commentBody: string;
-  commentAuthorUsername: string;
-  targetType: "NOVEL" | "CHAPTER";
-  targetId: number;
+  commentBody: string | null;
+  commentAuthorUsername: string | null;
+  targetType: "NOVEL" | "CHAPTER" | null;
+  targetId: number | null;
   parentCommentId: number | null;
 };
 
@@ -70,6 +72,10 @@ async function request<T>(url: string, init: RequestInit = {}): Promise<T> {
 
 export function listCommentReports(status: ReportStatus, page = 0, size = 20, signal?: AbortSignal) {
   return request<CommentReportPage>(`/api/admin/comment-reports?status=${status}&page=${page}&size=${size}`, { signal });
+}
+
+export function getCommentReport(reportId: number, signal?: AbortSignal) {
+  return request<CommentReportDetail>(`/api/admin/comment-reports/${reportId}`, { signal });
 }
 
 export function resolveCommentReport(reportId: number, status: ReportResolution) {

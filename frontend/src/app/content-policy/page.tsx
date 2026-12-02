@@ -1,4 +1,7 @@
 import Link from "next/link";
+import { publicPageMetadata } from "@/lib/public-page-metadata";
+
+export const metadata = publicPageMetadata.contentPolicy;
 import SiteFooter from "@/components/site/SiteFooter";
 import SiteNavbar from "@/components/site/SiteNavbar";
 

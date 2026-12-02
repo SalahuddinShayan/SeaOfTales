@@ -14,6 +14,8 @@ import {
   localizedSourceLanguage,
   localizedStatus,
   isValidPositiveChapterNumber,
+  validateAuthorChapterSubmission,
+  localizedAuthorChapterFieldError,
 } from "../src/lib/author-portal-copy.ts";
 
 test("author portal provides navigation, form, empty, and status copy in each supported language", () => {
@@ -76,6 +78,13 @@ test("submission success is interpolated naturally in every supported language",
   }
 });
 
+test("submission success uses the chapter number returned by the backend", async () => {
+  const form = await readFile(new URL("../src/components/author/AuthorChapterSubmission.tsx", import.meta.url), "utf8");
+  const dashboard = await readFile(new URL("../src/components/author/AuthorDashboard.tsx", import.meta.url), "utf8");
+  assert.match(form, /submitted=\$\{encodeURIComponent\(result\.chapterNumber\)\}/);
+  assert.match(dashboard, /formatAuthorChapterSubmissionSuccess\(submittedChapter, language\)/);
+});
+
 test("author portal localizes status labels and safely formats dates", () => {
   assert.equal(localizedStatus("UPLOADED", "ENGLISH"), "Received");
   assert.equal(localizedStatus("UPLOADED", "JAPANESE"), authorPortalCopy("JAPANESE").statuses.UPLOADED);
@@ -103,6 +112,31 @@ test("chapter number accepts positive integers and rejects zero, negatives, and 
   assert.equal(isValidPositiveChapterNumber("chapter one"), false);
 });
 
+test("submission validation localizes required fields and accepts optional instructions", () => {
+  for (const language of ["ENGLISH", "JAPANESE", "KOREAN"]) {
+    const errors = validateAuthorChapterSubmission({
+      novelId: "", chapterNumber: "0", title: " ", content: "\n", translationInstructions: "",
+    }, language);
+    const copy = authorPortalCopy(language);
+    assert.equal(errors.novelId, copy.requiredNovel);
+    assert.equal(errors.chapterNumber, copy.positiveChapterNumber);
+    assert.equal(errors.title, copy.requiredOriginalTitle);
+    assert.equal(errors.content, copy.requiredSourceContent);
+    assert.equal(errors.translationInstructions, undefined);
+    assert.equal(localizedAuthorChapterFieldError("chapterNumber", "format", language), authorPortalCopy(language).positiveChapterNumber);
+  }
+  const valid = { novelId: "12", chapterNumber: "1", title: "Title", content: "Source", translationInstructions: "" };
+  assert.deepEqual(validateAuthorChapterSubmission(valid, "ENGLISH"), {});
+  assert.equal(validateAuthorChapterSubmission({ ...valid, chapterNumber: "" }, "ENGLISH").chapterNumber,
+    authorPortalCopy("ENGLISH").requiredChapterNumber);
+  assert.equal(validateAuthorChapterSubmission({ ...valid, chapterNumber: "-1" }, "ENGLISH").chapterNumber,
+    authorPortalCopy("ENGLISH").positiveChapterNumber);
+  assert.equal(validateAuthorChapterSubmission({ ...valid, chapterNumber: "1.5" }, "ENGLISH").chapterNumber,
+    authorPortalCopy("ENGLISH").positiveChapterNumber);
+  assert.equal(validateAuthorChapterSubmission({ ...valid, chapterNumber: "chapter one" }, "ENGLISH").chapterNumber,
+    authorPortalCopy("ENGLISH").positiveChapterNumber);
+});
+
 test("author source-content input rejects over-limit typing and paste without truncating accepted text", async () => {
   assert.equal(AUTHOR_CHAPTER_CONTENT_MAX_LENGTH, 100_000);
   const at99999 = "x".repeat(99_999);
@@ -111,6 +145,10 @@ test("author source-content input rejects over-limit typing and paste without tr
   assert.equal(isAuthorChapterContentTooLong(at99999), false);
   assert.equal(isAuthorChapterContentTooLong(at100000), false);
   assert.equal(isAuthorChapterContentTooLong(at100001), true);
+  const validForm = { novelId: "7", chapterNumber: "1", title: "Title", translationInstructions: "" };
+  assert.deepEqual(validateAuthorChapterSubmission({ ...validForm, content: at100000 }, "ENGLISH"), {});
+  assert.equal(validateAuthorChapterSubmission({ ...validForm, content: at100001 }, "ENGLISH").content,
+    authorPortalCopy("ENGLISH").invalidSourceContent);
   assert.equal(authorPortalCopy("KOREAN").invalidSourceContent, "원문은 100,000자 이하여야 합니다.");
   assert.deepEqual(acceptAuthorChapterContentInput("", at99999), { content: at99999, rejected: false });
   assert.deepEqual(acceptAuthorChapterContentInput(at99999, at100000), { content: at100000, rejected: false });
@@ -122,7 +160,13 @@ test("author source-content input rejects over-limit typing and paste without tr
   assert.match(form, /setSourceContentLimitExceeded\(next\.rejected\)/);
   assert.match(form, /copy\.invalidSourceContent/);
   assert.match(form, /String\(form\.content\.length\)/);
-  assert.match(form, /aria-invalid=\{sourceContentLimitExceeded \|\| isAuthorChapterContentTooLong\(form\.content\)\}/);
+  assert.match(form, /aria-invalid=\{!!fieldErrors\.content \|\| sourceContentLimitExceeded \|\| isAuthorChapterContentTooLong\(form\.content\)\}/);
+  assert.match(form, /aria-describedby=\{fieldErrors\.content \|\| sourceContentLimitExceeded/);
+  assert.match(form, /setFieldErrors\(validationErrors\)/);
+  assert.match(form, /copy\.required/);
+  assert.match(form, /aria-describedby=\{fieldErrors\.chapterNumber \?/);
+  assert.match(form, /aria-describedby=\{fieldErrors\.title \?/);
+  assert.match(form, /aria-describedby=\{fieldErrors\.novelId \?/);
   assert.match(form, /maxLength=\{4000\}/);
   assert.doesNotMatch(form, /id="chapter-content"[^>]*maxLength=/);
   assert.doesNotMatch(form, /form\.content\.slice/);

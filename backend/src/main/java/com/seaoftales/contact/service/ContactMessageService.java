@@ -56,8 +56,16 @@ public class ContactMessageService {
 
     @Transactional(readOnly = true)
     public ContactMessageDtos.PageResponse list(int page, int size) {
+        return list(page, size, null);
+    }
+
+    @Transactional(readOnly = true)
+    public ContactMessageDtos.PageResponse list(int page, int size, ContactMessageStatus status) {
         if (page < 0 || size < 1 || size > MAX_PAGE_SIZE) throw new IllegalArgumentException("Invalid pagination.");
-        Page<ContactMessage> result = repository.findAllByOrderByCreatedAtDescIdDesc(PageRequest.of(page, size));
+        Pageable pageable = PageRequest.of(page, size);
+        Page<ContactMessage> result = status == null
+                ? repository.findAllByOrderByCreatedAtDescIdDesc(pageable)
+                : repository.findByStatusOrderByCreatedAtDescIdDesc(status, pageable);
         return new ContactMessageDtos.PageResponse(result.getContent().stream().map(this::toListItem).toList(), page, size, result.getTotalElements(), result.getTotalPages());
     }
 

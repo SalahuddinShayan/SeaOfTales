@@ -34,7 +34,7 @@ public final class CommentDtos {
     public record ReportItem(Long id, Long commentId, String reporterUsername, CommentReportCategory category,
                              CommentReportStatus status, Instant createdAt, String commentBody,
                              CommentTargetType targetType, Long targetId) { }
-    public record ReportDetail(Long id, Long commentId, String reporterUsername, CommentReportCategory category,
+    public record ReportDetail(Long id, Long commentId, boolean commentAvailable, String reporterUsername, CommentReportCategory category,
                                CommentReportStatus status, Instant createdAt, Instant resolvedAt,
                                String resolverUsername, String commentBody, String commentAuthorUsername,
                                CommentTargetType targetType, Long targetId, Long parentCommentId) { }

@@ -171,11 +171,9 @@ public class CommentService {
         requireOwnerOrAdmin(actor, comment);
         if (comment.getParentCommentId() == null) {
             votes.deleteByParentOrReplyIds(commentId);
-            reports.deleteByParentOrReplyIds(commentId);
             comments.deleteRepliesByParentId(commentId);
         } else {
             votes.deleteByCommentId(commentId);
-            reports.deleteByCommentId(commentId);
         }
         comments.delete(comment);
         comments.flush();
@@ -240,10 +238,12 @@ public class CommentService {
     public CommentDtos.ReportDetail getReport(Long reportId) {
         CommentReport report = reports.findById(reportId)
                 .orElseThrow(() -> CommentApiException.notFound("Report not found."));
-        Comment comment = comments.findById(report.getCommentId())
-                .orElseThrow(() -> CommentApiException.notFound("Reported comment not found."));
-        Map<Long, User> usersById = findUsers(List.of(report.getUserId(), comment.getAuthorUserId(), report.getResolverUserId())
-                .stream().filter(id -> id != null).toList());
+        Comment comment = comments.findById(report.getCommentId()).orElse(null);
+        List<Long> userIds = new ArrayList<>();
+        userIds.add(report.getUserId());
+        if (comment != null) userIds.add(comment.getAuthorUserId());
+        if (report.getResolverUserId() != null) userIds.add(report.getResolverUserId());
+        Map<Long, User> usersById = findUsers(userIds);
         return reportDetail(report, comment, usersById);
     }
 
@@ -261,20 +261,24 @@ public class CommentService {
         report.setStatus(status);
         report.setResolution(Instant.now(), actor.getId());
         reports.saveAndFlush(report);
-        Comment comment = comments.findById(report.getCommentId())
-                .orElseThrow(() -> CommentApiException.notFound("Reported comment not found."));
-        return reportDetail(report, comment, findUsers(List.of(report.getUserId(), comment.getAuthorUserId(), actor.getId())));
+        Comment comment = comments.findById(report.getCommentId()).orElse(null);
+        List<Long> userIds = new ArrayList<>();
+        userIds.add(report.getUserId());
+        userIds.add(actor.getId());
+        if (comment != null) userIds.add(comment.getAuthorUserId());
+        return reportDetail(report, comment, findUsers(userIds));
     }
 
     private CommentDtos.ReportDetail reportDetail(CommentReport report, Comment comment, Map<Long, User> userMap) {
         User reporter = userMap.get(report.getUserId());
         User resolver = report.getResolverUserId() == null ? null : userMap.get(report.getResolverUserId());
-        User author = userMap.get(comment.getAuthorUserId());
-        return new CommentDtos.ReportDetail(report.getId(), comment.getId(),
+        User author = comment == null ? null : userMap.get(comment.getAuthorUserId());
+        return new CommentDtos.ReportDetail(report.getId(), report.getCommentId(), comment != null,
                 reporter == null ? null : reporter.getUsername(), report.getCategory(), report.getStatus(),
                 report.getCreatedAt(), report.getResolvedAt(), resolver == null ? null : resolver.getUsername(),
-                comment.getBody(), author == null ? null : author.getUsername(), comment.getTargetType(),
-                comment.getTargetId(), comment.getParentCommentId());
+                comment == null ? null : comment.getBody(), author == null ? null : author.getUsername(),
+                comment == null ? null : comment.getTargetType(), comment == null ? null : comment.getTargetId(),
+                comment == null ? null : comment.getParentCommentId());
     }
 
     private CommentDtos.VoteResult voteResult(Long commentId, Long userId) {

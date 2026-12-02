@@ -48,6 +48,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest(properties = {
         "spring.datasource.url=jdbc:h2:mem:pearl_gift_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE",
@@ -75,7 +76,7 @@ class PearlGiftIntegrationTest {
         Novel novel = createNovel(author.getUsername(), NovelStatus.UPCOMING);
         fund(sender, admin, 1_000);
 
-        mvc.perform(post("/api/author-gifts")
+        mvc.perform(post("/api/author-gifts").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .header("Idempotency-Key", "one-" + UUID.randomUUID())
                         .contentType("application/json")
@@ -88,7 +89,7 @@ class PearlGiftIntegrationTest {
                 .andExpect(jsonPath("$.walletBalance").value(900));
 
         String multipleKey = "many-" + UUID.randomUUID();
-        mvc.perform(post("/api/author-gifts")
+        mvc.perform(post("/api/author-gifts").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .header("Idempotency-Key", multipleKey)
                         .contentType("application/json")
@@ -124,7 +125,7 @@ class PearlGiftIntegrationTest {
         User reader = createUser(UserRole.READER);
         Novel novelWithInvalidAuthor = createNovel(reader.getUsername(), NovelStatus.UPCOMING);
 
-        mvc.perform(post("/api/author-gifts/preview")
+        mvc.perform(post("/api/author-gifts/preview").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .contentType("application/json")
                         .content(profileRequest(author.getUsername(), 2)))
@@ -134,21 +135,21 @@ class PearlGiftIntegrationTest {
                 .andExpect(jsonPath("$.totalSeashellCost").value(200))
                 .andExpect(jsonPath("$.walletBalance").value(0));
 
-        mvc.perform(post("/api/author-gifts/preview")
+        mvc.perform(post("/api/author-gifts/preview").with(csrf())
                         .with(user(author.getUsername()).roles("AUTHOR"))
                         .contentType("application/json")
                         .content(profileRequest(author.getUsername(), 1)))
                 .andExpect(status().isConflict())
                 .andExpect(jsonPath("$.code").value("self_gifting_not_allowed"));
 
-        mvc.perform(post("/api/author-gifts/preview")
+        mvc.perform(post("/api/author-gifts/preview").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .contentType("application/json")
                         .content(profileRequest(reader.getUsername(), 1)))
                 .andExpect(status().isNotFound())
                 .andExpect(jsonPath("$.code").value("author_not_found"));
 
-        mvc.perform(post("/api/author-gifts/preview")
+        mvc.perform(post("/api/author-gifts/preview").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .contentType("application/json")
                         .content(novelRequest(novelWithInvalidAuthor.getId(), 1)))
@@ -193,7 +194,7 @@ class PearlGiftIntegrationTest {
         User author = createUser(UserRole.AUTHOR);
         fund(sender, admin, 99);
 
-        mvc.perform(post("/api/author-gifts")
+        mvc.perform(post("/api/author-gifts").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .header("Idempotency-Key", "poor-" + UUID.randomUUID())
                         .contentType("application/json")
@@ -279,7 +280,7 @@ class PearlGiftIntegrationTest {
         fund(sender, admin, 200);
         String key = "identity-" + UUID.randomUUID();
 
-        mvc.perform(post("/api/author-gifts")
+        mvc.perform(post("/api/author-gifts").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .header("Idempotency-Key", key)
                         .contentType("application/json")
@@ -291,13 +292,13 @@ class PearlGiftIntegrationTest {
         PearlGift gift = gifts.findBySenderUserIdAndIdempotencyKey(sender.getId(), key).orElseThrow();
         assertEquals(sender.getId(), gift.getSenderUserId());
         assertTrue(gifts.findBySenderUserIdAndIdempotencyKey(other.getId(), key).isEmpty());
-        mvc.perform(post("/api/author-gifts")
+        mvc.perform(post("/api/author-gifts").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .contentType("application/json")
                         .content(profileRequest(author.getUsername(), 1)))
                 .andExpect(status().isBadRequest())
                 .andExpect(jsonPath("$.code").value("invalid_request"));
-        mvc.perform(post("/api/author-gifts")
+        mvc.perform(post("/api/author-gifts").with(csrf())
                         .header("Idempotency-Key", "anonymous-" + UUID.randomUUID())
                         .contentType("application/json")
                         .content(profileRequest(author.getUsername(), 1)))
@@ -319,7 +320,7 @@ class PearlGiftIntegrationTest {
     void fractionalPearlQuantitiesAreRejected() throws Exception {
         User sender = createUser(UserRole.READER);
         User author = createUser(UserRole.AUTHOR);
-        mvc.perform(post("/api/author-gifts/preview")
+        mvc.perform(post("/api/author-gifts/preview").with(csrf())
                         .with(user(sender.getUsername()).roles("READER"))
                         .contentType("application/json")
                         .content("{\"sourceType\":\"AUTHOR_PROFILE\",\"authorUsername\":\""

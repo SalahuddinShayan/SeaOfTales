@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from "../../lib/api-fetch.mjs";
 export type CommentTargetType = "novel" | "chapter";
 export type CommentVoteType = "LIKE" | "DISLIKE";
 export type CommentReportCategory = "SPAM" | "ABUSE" | "HARASSMENT" | "SEXUAL_CONTENT" | "SPOILERS" | "OTHER";

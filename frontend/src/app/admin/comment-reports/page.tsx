@@ -4,16 +4,19 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import AuthGate from "@/components/auth/AuthGate";
 import {
+  getCommentReport,
   listCommentReports,
   resolveCommentReport,
   type CommentReport,
+  type CommentReportDetail,
   type ReportResolution,
   type ReportStatus,
 } from "@/components/admin/comment-reports-api";
 
 const PAGE_SIZE = 20;
 
-function formatDate(value: string) {
+function formatDate(value: string | null | undefined) {
+  if (!value) return "Unavailable";
   const date = new Date(value);
   return Number.isNaN(date.getTime()) ? "Unknown date" : new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(date);
 }
@@ -26,6 +29,10 @@ function AdminCommentReports() {
   const [error, setError] = useState("");
   const [feedback, setFeedback] = useState("");
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [expandedReportId, setExpandedReportId] = useState<number | null>(null);
+  const [reportDetails, setReportDetails] = useState<Record<number, CommentReportDetail>>({});
+  const [detailLoadingId, setDetailLoadingId] = useState<number | null>(null);
+  const [detailError, setDetailError] = useState("");
   const [retry, setRetry] = useState(0);
 
   useEffect(() => {
@@ -47,7 +54,8 @@ function AdminCommentReports() {
     setError("");
     setFeedback("");
     try {
-      await resolveCommentReport(reportId, nextStatus);
+      const resolved = await resolveCommentReport(reportId, nextStatus);
+      setReportDetails((current) => ({ ...current, [reportId]: resolved }));
       setFeedback(nextStatus === "DISMISSED" ? "Report dismissed." : "Report marked as actioned.");
       setLoading(true);
       if (data && data.content.length === 1 && page > 0) setPage((current) => current - 1);
@@ -56,6 +64,31 @@ function AdminCommentReports() {
       setError(reason instanceof Error ? reason.message : "The report could not be updated.");
     } finally {
       setBusyId(null);
+    }
+  }
+
+  async function showDetails(reportId: number) {
+    if (expandedReportId === reportId) {
+      setExpandedReportId(null);
+      setDetailError("");
+      return;
+    }
+    setExpandedReportId(reportId);
+    setDetailError("");
+    if (reportDetails[reportId]) return;
+    await loadDetails(reportId);
+  }
+
+  async function loadDetails(reportId: number) {
+    setDetailLoadingId(reportId);
+    setDetailError("");
+    try {
+      const detail = await getCommentReport(reportId);
+      setReportDetails((current) => ({ ...current, [reportId]: detail }));
+    } catch (reason) {
+      setDetailError(reason instanceof Error ? reason.message : "Report details could not be loaded.");
+    } finally {
+      setDetailLoadingId(null);
     }
   }
 
@@ -75,9 +108,6 @@ function AdminCommentReports() {
         <p className="home-eyebrow">Administration</p>
         <h1>Comment reports</h1>
         <p>Review reported comments. Dismissing or actioning a report does not automatically hide or delete its comment.</p>
-        <nav className="admin-comment-reports-nav" aria-label="Admin navigation">
-          <Link href="/admin/invitations">Invitations</Link><Link href="/admin/contact">Contact inbox</Link>
-        </nav>
       </header>
       {error && <div className="contact-message contact-message--error" role="alert"><p>{error}</p><button type="button" onClick={() => { setError(""); setLoading(true); setRetry((value) => value + 1); }}>Try again</button></div>}
       {feedback && <p className="admin-comment-reports-feedback" role="status">{feedback}</p>}
@@ -97,6 +127,24 @@ function AdminCommentReports() {
             <header><h3>{report.category.replaceAll("_", " ")}</h3><span className={`admin-comment-report__status admin-comment-report__status--${report.status.toLowerCase()}`}>{report.status}</span></header>
             <p className="admin-comment-report__meta"><time dateTime={report.createdAt}>{formatDate(report.createdAt)}</time><span>Comment #{report.commentId}</span>{report.targetType && report.targetId && <span>{report.targetType.toLowerCase()} #{report.targetId}</span>}</p>
             <blockquote>{report.commentBody ?? "The reported comment is no longer available."}</blockquote>
+            <button className="mt-3 min-h-9 rounded border border-white/25 px-3 text-xs hover:border-white/50 disabled:opacity-60" type="button" aria-expanded={expandedReportId === report.id} aria-controls={`report-details-${report.id}`} disabled={detailLoadingId !== null} onClick={() => void showDetails(report.id)}>
+              {expandedReportId === report.id ? "Hide report details" : "Show report details"}
+            </button>
+            {expandedReportId === report.id && <div id={`report-details-${report.id}`} className="mt-3 rounded-lg border border-white/15 bg-black/10 p-3 text-sm" aria-label="Report identity and resolution details">
+              {detailLoadingId === report.id && <p role="status">Loading report details…</p>}
+              {detailError && <div role="alert" className="space-y-2"><p>{detailError}</p><button type="button" onClick={() => void loadDetails(report.id)}>Try again</button></div>}
+              {reportDetails[report.id] && <>
+                {!reportDetails[report.id].commentAvailable && <p role="status" className="mb-2">The associated comment is no longer available. Its original text and author cannot be retrieved.</p>}
+                <dl className="grid gap-2 sm:grid-cols-2">
+                  <div><dt className="font-semibold">Reported by</dt><dd>{reportDetails[report.id].reporterUsername ?? "Unavailable"}</dd></div>
+                  <div><dt className="font-semibold">Comment author</dt><dd>{reportDetails[report.id].commentAvailable ? reportDetails[report.id].commentAuthorUsername ?? "Unavailable" : "Unavailable"}</dd></div>
+                  {reportDetails[report.id].status !== "PENDING" && <>
+                    <div><dt className="font-semibold">Resolved by</dt><dd>{reportDetails[report.id].resolverUsername ?? "Unavailable"}</dd></div>
+                    <div><dt className="font-semibold">Resolved at</dt><dd>{formatDate(reportDetails[report.id].resolvedAt)}</dd></div>
+                  </>}
+                </dl>
+              </>}
+            </div>}
             {report.status === "PENDING" && <div className="admin-comment-report__actions"><button type="button" disabled={busyId === report.id} onClick={() => void resolve(report.id, "DISMISSED")}>Dismiss</button><button type="button" disabled={busyId === report.id} onClick={() => void resolve(report.id, "ACTIONED")}>Mark actioned</button></div>}
           </article>
         ))}

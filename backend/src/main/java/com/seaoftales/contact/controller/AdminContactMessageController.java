@@ -1,6 +1,7 @@
 package com.seaoftales.contact.controller;
 
 import com.seaoftales.contact.dto.ContactMessageDtos;
+import com.seaoftales.contact.enums.ContactMessageStatus;
 import com.seaoftales.contact.service.ContactMessageService;
 import org.springframework.http.*;
 import org.springframework.web.bind.annotation.*;
@@ -14,8 +15,10 @@ public class AdminContactMessageController {
     public AdminContactMessageController(ContactMessageService service) { this.service = service; }
 
     @GetMapping
-    public ResponseEntity<?> list(@RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        try { return ResponseEntity.ok(service.list(page, size)); }
+    public ResponseEntity<?> list(@RequestParam(defaultValue = "0") int page,
+                                  @RequestParam(defaultValue = "20") int size,
+                                  @RequestParam(required = false) ContactMessageStatus status) {
+        try { return ResponseEntity.ok(service.list(page, size, status)); }
         catch (IllegalArgumentException exception) { return ResponseEntity.badRequest().body(Map.of("message", exception.getMessage())); }
     }
 

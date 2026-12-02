@@ -1,4 +1,5 @@
 "use client";
+import { apiFetch as fetch } from "@/lib/api-fetch.mjs";
 
 import Link from "next/link";
 import { useEffect, useState, type FormEvent } from "react";
@@ -166,7 +167,7 @@ function WalletManagement() {
       setReason("");
       setNote("");
       await loadDetails(selected, ledgerPage);
-      setFeedback(`${operation.amount} Seashells credited to ${operation.username}. New balance: ${body.resultingBalance}.`);
+      setFeedback(`${operation.amount} Seashells credited to ${operation.username}. New balance: ${body.resultingBalance} Seashells.`);
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Wallet credit could not be completed.");
     } finally {
@@ -181,11 +182,6 @@ function WalletManagement() {
         <p className="home-eyebrow">Administration</p>
         <h1>Wallet management</h1>
         <p>Search for a reader, review their Seashell balance and ledger, and record an audited administrative credit.</p>
-        <nav className="admin-comment-reports-nav" aria-label="Admin navigation">
-          <Link href="/admin/invitations">Invitations</Link>
-          <Link href="/admin/contact">Contact inbox</Link>
-          <Link href="/admin/comment-reports">Comment reports</Link>
-        </nav>
       </header>
 
       {error && <div className="contact-message contact-message--error" role="alert">{error}</div>}
@@ -257,7 +253,10 @@ function WalletManagement() {
                     <div><strong>{entry.transactionType.replaceAll("_", " ")}</strong>
                       <span>{entry.creditReason?.replaceAll("_", " ") ?? "—"}{entry.creditNote ? ` · ${entry.creditNote}` : ""}</span>
                       <time dateTime={entry.createdAt}>{formatDate(entry.createdAt)}</time></div>
-                    <div className="admin-wallet-ledger__amount"><span>{entry.amount > 0 ? "+" : ""}{entry.amount}</span><small>Balance {entry.balanceAfter}</small></div>
+                    <div className="admin-wallet-ledger__amount">
+                      <span>{entry.amount > 0 ? "+" : entry.amount < 0 ? "−" : ""}<SeashellAmount amount={Math.abs(entry.amount)} /></span>
+                      <small>Balance <SeashellAmount amount={entry.balanceAfter} /></small>
+                    </div>
                   </article>
                 ))}
               </div>

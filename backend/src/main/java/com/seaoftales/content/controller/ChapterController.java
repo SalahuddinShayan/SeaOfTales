@@ -2,6 +2,7 @@ package com.seaoftales.content.controller;
 
 import com.seaoftales.content.entity.ChapterSource;
 import com.seaoftales.content.entity.Chapter;
+import com.seaoftales.content.enums.ChapterOrigin;
 import com.seaoftales.content.service.ChapterPromptService;
 import com.seaoftales.content.service.ChapterService;
 import com.seaoftales.content.repository.ChapterTranslationRepository;
@@ -45,6 +46,7 @@ public class ChapterController {
                     && edition.getTitle() != null && !edition.getTitle().isBlank()
                     && edition.getContent() != null && !edition.getContent().isBlank());
             item.put("translationExists", chapterTranslationRepository.findByChapterId(chapter.getId()).isPresent());
+            item.put("origin", source.getOrigin());
             item.put("createdAt", chapter.getCreatedAt());
             item.put("updatedAt", chapter.getUpdatedAt());
             return item;
@@ -98,7 +100,9 @@ public class ChapterController {
                     request.novelId(),
                     request.chapterNumber(),
                     request.title(),
-                    request.content());
+                    request.content(),
+                    null,
+                    ChapterOrigin.ADMIN_CREATED);
 
             Map<String, Object> response = new LinkedHashMap<>();
             response.put("chapterId", source.getChapterId());

@@ -3,6 +3,7 @@ package com.seaoftales.content.service;
 import com.seaoftales.content.entity.Chapter;
 import com.seaoftales.content.entity.ChapterSource;
 import com.seaoftales.content.enums.ChapterState;
+import com.seaoftales.content.enums.ChapterOrigin;
 import com.seaoftales.content.repository.ChapterRepository;
 import com.seaoftales.content.repository.ChapterSourceRepository;
 import com.seaoftales.content.repository.NovelRepository;
@@ -37,7 +38,7 @@ public class ChapterService {
             String title,
             String content) {
 
-        return createChapterSource(novelId, chapterNumber, title, content, null);
+        return createChapterSource(novelId, chapterNumber, title, content, null, ChapterOrigin.LEGACY_UNKNOWN);
     }
 
     @Transactional
@@ -47,6 +48,19 @@ public class ChapterService {
             String title,
             String content,
             String translationInstructions) {
+
+        return createChapterSource(novelId, chapterNumber, title, content, translationInstructions,
+                ChapterOrigin.LEGACY_UNKNOWN);
+    }
+
+    @Transactional
+    public ChapterSource createChapterSource(
+            Long novelId,
+            String chapterNumber,
+            String title,
+            String content,
+            String translationInstructions,
+            ChapterOrigin origin) {
 
         if (novelId == null || !novelRepository.existsById(novelId)) {
             throw new IllegalArgumentException("Novel not found.");
@@ -98,6 +112,7 @@ public class ChapterService {
 
         ChapterSource chapterSource = new ChapterSource();
         chapterSource.setChapterId(savedChapter.getId());
+        chapterSource.setOrigin(origin == null ? ChapterOrigin.LEGACY_UNKNOWN : origin);
         chapterSource.setTitle(title.trim());
         chapterSource.setContent(content);
         chapterSource.setTranslationInstructions(translationInstructions == null || translationInstructions.isBlank()

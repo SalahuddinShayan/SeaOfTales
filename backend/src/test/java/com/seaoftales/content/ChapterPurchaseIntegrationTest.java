@@ -41,6 +41,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest(properties={"spring.datasource.url=jdbc:h2:mem:chapter_purchase_test;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE","spring.jpa.hibernate.ddl-auto=create-drop"})
 @AutoConfigureMockMvc
@@ -167,9 +168,9 @@ class ChapterPurchaseIntegrationTest {
         User admin=createUser(UserRole.ADMIN,"http-admin"); User reader=createUser(UserRole.READER,"http-reader");
         credits.credit(reader.getId(),admin.getUsername(),new WalletDtos.AdministrativeCreditRequest(5,"seed-"+UUID.randomUUID(),WalletCreditReason.INTERNAL_TESTING,"Seed for test"));
         Chapter chapter=chapter(ChapterAccessState.EARLY_ACCESS_PAYWALL,"one chapter");
-        mvc.perform(post("/api/chapters/{id}/purchase",chapter.getId()).header("Idempotency-Key","http-purchase"))
+        mvc.perform(post("/api/chapters/{id}/purchase",chapter.getId()).with(csrf()).header("Idempotency-Key","http-purchase"))
                 .andExpect(status().isForbidden());
-        mvc.perform(post("/api/chapters/{id}/purchase",chapter.getId()).with(user(reader.getUsername()).roles("READER"))
+        mvc.perform(post("/api/chapters/{id}/purchase",chapter.getId()).with(csrf()).with(user(reader.getUsername()).roles("READER"))
                         .header("Idempotency-Key","http-purchase"))
                 .andExpect(status().isOk());
         assertEquals(true,entitlements.existsByBuyerUserIdAndChapterId(reader.getId(),chapter.getId()));

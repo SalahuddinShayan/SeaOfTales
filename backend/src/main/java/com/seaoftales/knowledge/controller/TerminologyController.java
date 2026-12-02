@@ -2,6 +2,7 @@ package com.seaoftales.knowledge.controller;
 
 import com.seaoftales.content.enums.Language;
 import com.seaoftales.knowledge.entity.Terminology;
+import com.seaoftales.knowledge.dto.TerminologyUpdateRequest;
 import com.seaoftales.knowledge.enums.TerminologyGender;
 import com.seaoftales.knowledge.enums.TerminologyScope;
 import com.seaoftales.knowledge.enums.TerminologyType;
@@ -14,6 +15,7 @@ import org.springframework.web.bind.annotation.*;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.NoSuchElementException;
 
 @RestController
 @RequestMapping("/api/terminology")
@@ -51,6 +53,17 @@ public class TerminologyController {
             Map<String, String> error = new LinkedHashMap<>();
             error.put("message", exception.getMessage());
             return ResponseEntity.badRequest().body(error);
+        }
+    }
+
+    @PutMapping("/{id}")
+    public ResponseEntity<?> update(@PathVariable Long id, @RequestBody TerminologyUpdateRequest request) {
+        try {
+            return ResponseEntity.ok(terminologyService.update(id, request));
+        } catch (NoSuchElementException exception) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(Map.of("message", exception.getMessage()));
+        } catch (IllegalArgumentException exception) {
+            return ResponseEntity.badRequest().body(Map.of("message", exception.getMessage()));
         }
     }
 }

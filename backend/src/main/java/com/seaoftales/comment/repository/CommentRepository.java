@@ -15,6 +15,8 @@ import java.util.Collection;
 import java.util.Optional;
 
 public interface CommentRepository extends JpaRepository<Comment, Long> {
+    Page<Comment> findAllByOrderByCreatedAtDescIdDesc(Pageable pageable);
+
     @Query(value = """
             SELECT comment FROM Comment comment
             WHERE comment.authorUserId = :authorId

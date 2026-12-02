@@ -10,6 +10,7 @@ import com.seaoftales.content.entity.ChapterSource;
 import com.seaoftales.content.entity.Novel;
 import com.seaoftales.content.repository.ChapterRepository;
 import com.seaoftales.content.repository.NovelRepository;
+import com.seaoftales.content.enums.ChapterOrigin;
 import com.seaoftales.identity.enums.UserRole;
 import com.seaoftales.identity.repository.UserRepository;
 import org.springframework.data.domain.Page;
@@ -62,7 +63,8 @@ public class AuthorPortalService {
         if (request == null) throw new IllegalArgumentException("Submission details are required.");
 
         ChapterSource source = chapterService.createChapterSource(
-                novelId, request.chapterNumber(), request.title(), request.content(), request.translationInstructions());
+                novelId, request.chapterNumber(), request.title(), request.content(), request.translationInstructions(),
+                ChapterOrigin.AUTHOR_SUBMISSION);
         Chapter chapter = chapters.findById(source.getChapterId())
                 .orElseThrow(() -> new IllegalStateException("The submitted chapter could not be loaded."));
         return new AuthorChapterSubmissionResponse(chapter.getId(), novelId, chapter.getChapterNumber(),

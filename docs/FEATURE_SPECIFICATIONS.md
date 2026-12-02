@@ -3,8 +3,8 @@
 **Document purpose:** Define the business modules, their responsibilities, expected functionality, workflows, and boundaries.
 
 **Project:** Sea of Tales
-**Current development phase:** Phase 2 — Platform Development
-**Current implementation focus:** Author Portal MVP
+**Current development phase:** Phase 3 — Business, Infrastructure and Launch
+**Current implementation focus:** Phase 2 is functionally complete and signed off; see `DEVELOPMENT_STATUS.md` for Phase 3 prerequisites and current status.
 
 ---
 
@@ -689,7 +689,7 @@ The public novel discovery experience should support:
 
 - Search by novel title.
 - Search by author where appropriate.
-- Genre filtering.
+- Genre filtering (deferred; not part of Phase 2).
 - Language filtering.
 - Status filtering.
 - Sorting.
@@ -904,8 +904,8 @@ Its purpose is to allow readers to discover and read novels without requiring ac
 |---|---|
 | Home | `/` |
 | Novels | `/novels` |
-| Novel Page | `/novels/{slug}` |
-| Chapter Reader | `/novels/{novelSlug}/chapters/{chapterSlug}` |
+| Novel Page | `/novels/{novelId}` (numeric ID) |
+| Chapter Reader | `/novels/{novelId}/chapters/{chapterId}` (numeric IDs) |
 
 The Novels page may include an Updates view or filter instead of requiring a separate Updates page.
 
@@ -938,8 +938,8 @@ Series grouping may be introduced later if actual product or data-model requirem
 
 | Page | Route |
 |---|---|
-| Support Author | `/support` |
-| Membership | `/membership` |
+| Support Author | `/support-author` |
+| Membership | Phase 4 planned feature; no current route is implied |
 
 The Support Author page may initially be informational.
 
@@ -1062,9 +1062,9 @@ API responses must be limited to information required by the Author Portal.
 
 ---
 
-# 21. Editorial Portal — Planned Specification
+# 21. Dedicated Editor Portal — Deferred to Phase 4
 
-The Editorial Portal is intended to support translators, editors, and proofreaders.
+The platform currently performs editorial operations through the Admin interface and the established chapter creation-to-edition workflow. A separate Editor portal, Editor role workflow, and editor assignment UI are deferred to Phase 4. The following describes possible future scope, not a Phase 2 completion requirement.
 
 Expected capabilities include:
 
@@ -1085,27 +1085,13 @@ The Editorial Portal must not grant publication authority by default.
 
 ---
 
-# 22. Administration Portal — Planned Specification
+# 22. Administration Portal — Phase 2 Complete and Accepted
 
-The Administration Portal is intended to provide the operational interface for platform administrators.
+The Phase 2 Admin operational interface is implemented and accepted. It provides the current operational capabilities recorded in `DEVELOPMENT_STATUS.md`, including People and invitation visibility, novel and chapter management, terminology and prompt-instruction management, financial record inspection, contact handling, comment reports, and the read-only platform-wide comment browser.
 
-Expected capabilities include:
+People details expose roles and enabled state for inspection; role changes and account enable/disable controls are not part of the accepted People module. Admin performs editorial work using the existing chapter lifecycle. The separate Editor portal remains deferred.
 
-- User management.
-- Role management.
-- Novel registration.
-- Novel metadata management.
-- Author assignment.
-- Editor assignment.
-- Chapter management.
-- Workflow oversight.
-- Publication control.
-- Release scheduling.
-- Moderation.
-- Platform configuration.
-- Financial administration where authorized.
-
-The exact implementation should be divided into manageable features rather than developed as one large administrative system.
+Phase 2 Admin scope does not include payment-provider integration, real-money settlement, or general financial analytics.
 
 ---
 
@@ -1161,7 +1147,9 @@ The following are not part of the immediate Author Portal MVP:
 - Advertising.
 - Rolling ad wall.
 - Reader badges.
-- Direct GPT API integration.
+- Direct GPT API integration (initial integration is Phase 3 under DEC-037; further automation may continue in Phase 4).
+- Dedicated Editor portal/workflow (Phase 4).
+- Genre metadata and catalogue genre filtering (Phase 4).
 - Advanced real-time communication.
 - Dedicated search infrastructure.
 - Unnecessary distributed infrastructure.

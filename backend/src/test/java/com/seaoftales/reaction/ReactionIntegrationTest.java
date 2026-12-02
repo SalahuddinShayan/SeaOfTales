@@ -36,6 +36,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 
 @SpringBootTest
 @AutoConfigureMockMvc
@@ -134,7 +135,7 @@ class ReactionIntegrationTest {
                 .andExpect(jsonPath("$.counts.FIRE").value(0))
                 .andExpect(jsonPath("$.currentUserReaction").doesNotExist());
 
-        mvc.perform(put("/api/reactions/novel/{id}", novel.getId())
+        mvc.perform(put("/api/reactions/novel/{id}", novel.getId()).with(csrf())
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("{\"reactionType\":\"LOVE\"}"))
                 .andExpect(status().isForbidden());
@@ -144,7 +145,7 @@ class ReactionIntegrationTest {
     void everyAuthenticatedRoleCanToggleAndReceiveUpdatedSummary() throws Exception {
         for (String role : new String[]{"READER", "AUTHOR", "EDITOR", "ADMIN"}) {
             String username = role.toLowerCase() + "_" + suffix;
-            mvc.perform(put("/api/reactions/novel/{id}", novel.getId())
+            mvc.perform(put("/api/reactions/novel/{id}", novel.getId()).with(csrf())
                             .with(user(username).roles(role))
                             .contentType(MediaType.APPLICATION_JSON)
                             .content("{\"reactionType\":\"LOVE\"}"))
@@ -160,11 +161,11 @@ class ReactionIntegrationTest {
         mvc.perform(get("/api/reactions/novel/999999999")).andExpect(status().isNotFound());
         mvc.perform(get("/api/reactions/chapter/{id}", chapter.getId()))
                 .andExpect(status().isOk()).andExpect(jsonPath("$.counts.SAD").value(0));
-        mvc.perform(put("/api/reactions/novel/{id}", novel.getId())
+        mvc.perform(put("/api/reactions/novel/{id}", novel.getId()).with(csrf())
                         .with(user(reader.getUsername()).roles("READER"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reactionType\":\"NOT_A_REACTION\"}"))
                 .andExpect(status().isBadRequest());
-        mvc.perform(put("/api/reactions/chapter/999999999")
+        mvc.perform(put("/api/reactions/chapter/999999999").with(csrf())
                         .with(user(reader.getUsername()).roles("READER"))
                         .contentType(MediaType.APPLICATION_JSON).content("{\"reactionType\":\"LOVE\"}"))
                 .andExpect(status().isNotFound());

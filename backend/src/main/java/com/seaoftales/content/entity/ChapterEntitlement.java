@@ -31,5 +31,6 @@ public class ChapterEntitlement {
     public long getCumulativePriceCredits(){return cumulativePriceCredits;} public long getReconciledPrice(){return reconciledPrice;}
     public String getReconciledVersion(){return reconciledVersion;} public Long getReconciledEditionId(){return reconciledEditionId;} public long getVersion(){return version;}
     public long getReconciledEditionVersion(){return reconciledEditionVersion;}
+    public Instant getGrantedAt(){return grantedAt;}
     public void reconcile(long price, Long editionId, long editionVersion, String contentHash, long credit){this.reconciledPrice=price;this.reconciledEditionId=editionId;this.reconciledEditionVersion=editionVersion;this.reconciledVersion=contentHash;this.cumulativePriceCredits=Math.addExact(cumulativePriceCredits,credit);}
 }

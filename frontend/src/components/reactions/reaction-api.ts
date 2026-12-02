@@ -1,3 +1,4 @@
+import { apiFetch as fetch } from "../../lib/api-fetch.mjs";
 export const REACTION_TYPES = ["love", "angry", "laugh", "sad", "wow", "fire"] as const;
 export type ReactionType = (typeof REACTION_TYPES)[number];
 export type ReactionTargetType = "novel" | "chapter";

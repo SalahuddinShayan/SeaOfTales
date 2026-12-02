@@ -819,10 +819,17 @@ a:hover .novel-cover__image {
 
 .update-chapter__name {
   display: inline-flex;
+  flex: 1 1 0;
   align-items: center;
   gap: 7px;
   overflow: hidden;
   min-width: 0;
+  white-space: nowrap;
+}
+
+.update-chapter__text {
+  min-width: 0;
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -1035,6 +1042,14 @@ a:hover .novel-cover__image {
     width: min(calc(100% - 1.5rem), 1120px);
     padding: 22px;
   }
+
+  .profile-page { box-sizing: border-box; }
+  .profile-card { min-width: 0; }
+  .profile-picture-form { display: grid; min-width: 0; gap: 10px; }
+  .profile-picture-form > * { min-width: 0; max-width: 100%; }
+  .profile-picture-form input[type="file"] { display: block; width: 100%; box-sizing: border-box; }
+  .profile-picture-form small, .profile-picture-form [role="alert"], .profile-picture-form [role="status"] { overflow-wrap: anywhere; }
+  .profile-picture-form button { justify-self: start; max-width: 100%; box-sizing: border-box; }
 
   .novels-filter-row {
     grid-template-columns: minmax(0, 1fr);
